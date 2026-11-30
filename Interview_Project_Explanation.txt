@@ -155,9 +155,9 @@ How does the workflow survive a restart?
 
 What are the current limitations?
   "The demo uses synthetic INR invoices, a small set of layouts, and one payment
-  per purchase order. Phase 5 adds persisted LangGraph orchestration and
-  approval interrupts. The broader identity and operations layers are
-  described in the project plan."
+  per purchase order. Phase 6 adds human and service identities, tool scopes,
+  and policy enforcement. It uses local password login and single-host UID
+  attestation. Data/model lifecycle and full operations remain future phases."
 
 
 PROJECT FILES TO REVIEW
@@ -176,3 +176,56 @@ ap/workflow.py               Persistent graph and human approval interrupt
 tests/test_phase5.py         Restart, rejection, revisions, and replay checks
 tests/test_phase4.py         Duplicate, beneficiary, and ledger recheck tests
 evaluation/phase4.json       Results for the 40 held-out synthetic invoices
+
+
+PHASE 6: EXPLAINING GOVERNANCE IN AN INTERVIEW
+
+How do you know which human approved a payment?
+  "Keycloak authenticates the user. The API validates the signed token and
+  records its immutable subject ID. Cedar checks the role and ensures the
+  approver differs from both the uploader and the latest editor."
+
+Can an extraction agent pay an invoice?
+  "Its workflow scope has only document-reading and field-extraction tools.
+  A posting call is denied and audited. The separate ledger also requires a
+  valid SPIRE credential for the posting workload and rechecks business policy.
+  These node scopes assume trusted application code; they do not isolate
+  arbitrary generated Python."
+
+What happens if someone changes an approved invoice?
+  "An edit increments the revision and clears approval. The saved workflow
+  gets a new revision thread. The ledger requires current approval, and the
+  Dogwood history policy rejects an approval belonging to the earlier revision.
+  A temporal-service failure leaves payment queued for a later retry."
+
+How are provider credentials managed?
+  "I seed the Gemini key into local Infisical once. A machine identity with
+  project-viewer permission fetches the key before LiteLLM starts. It cannot
+  create a secret. The administrator and machine credentials stay in ignored
+  local files. Key rotation happens in Infisical, followed by a gateway restart."
+
+What did your governance demo prove?
+  "Four users signed in through Keycloak. A clerk could not approve, an auditor
+  could not freeze, and an extraction node could not post. I froze payment,
+  edited a queued invoice, and proved that stale approval could not pay it.
+  Fresh independent approval produced one SPIRE-authenticated ledger entry;
+  retry returned the same reference. I also checked the OCR container's network
+  and filesystem restrictions and Infisical's read-only permission."
+
+What would change before a production deployment?
+  "This is a single-host sandbox. Its Keycloak password grant and SPIRE UID
+  selectors demonstrate the identity flow. Production would use browser
+  authorization-code login, deployment-specific workload attestation and TLS,
+  and stronger secret delivery. Phases 7 and 8 still need separate approval."
+
+Phase 6 files:
+  ap/runtime.py                  Fixed workflow tool permissions
+  ap/auth.py                     Keycloak token verification
+  ap/workload.py                 SPIRE JWT-SVID fetch and verification
+  ap/dogwood_service.py           Internal temporal policy interpreter service
+  policy/after-edit.dw            Approval for the current revision
+  tooling/phase6.py               Governed sandbox launcher
+  tooling/vault.py                Infisical setup and read-only key retrieval
+  tooling/verify_governance.py    Live Phase 6 acceptance
+  tests/test_phase6.py            Identity, tool and fail-closed regressions
+  docs/phase6-verification.json   Sanitized evidence from the live run

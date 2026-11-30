@@ -1,9 +1,9 @@
 x-governed: &governed
-  image: custodian-governed:local
-  build: {context: ., target: governed}
+  image: custodian-identity:local
+  build: {context: ., target: identity}
 x-vault: &vault
   PORT: "8080"
-  SITE_URL: http://localhost:8182
+  SITE_URL: http://localhost:${INFISICAL_PORT:-8182}
   AUTH_SECRET: ${INFISICAL_AUTH_SECRET}
   ENCRYPTION_KEY: ${INFISICAL_ENCRYPTION_KEY}
   DB_CONNECTION_URI: postgres://ap_infisical:${INFISICAL_DB_PASSWORD}@postgres/infisical
@@ -12,7 +12,6 @@ x-vault: &vault
 services:
   migrate:
     <<: *governed
-    environment: {GX_VALIDATE_SEED: "1"}
   api:
     <<: *governed
     user: "10021:10021"
@@ -20,18 +19,30 @@ services:
       SPIFFE_ENDPOINT_SOCKET: unix:///run/spire/api.sock
       OIDC_ISSUER: http://keycloak:8080/realms/custodian
       OIDC_INTERNAL: http://keycloak:8080/realms/custodian
-      GX_VALIDATE_SEED: "1"
     volumes: [workload:/run/spire:ro]
     depends_on:
-      keycloak: {condition: service_started}
+      keycloak: {condition: service_healthy}
       spire-agent: {condition: service_started}
   ledger:
     <<: *governed
     user: "10022:10022"
-    environment: {SPIFFE_ENDPOINT_SOCKET: "unix:///run/spire/api.sock"}
+    environment:
+      SPIFFE_ENDPOINT_SOCKET: unix:///run/spire/api.sock
+      DOGWOOD_URL: http://dogwood:8000
     volumes: [workload:/run/spire:ro]
     depends_on:
       spire-agent: {condition: service_started}
+      dogwood: {condition: service_started}
+  dogwood:
+    profiles: [governance]
+    image: custodian-dogwood:local
+    build: {context: ., dockerfile: infra/dogwood.Dockerfile}
+    entrypoint: [python, -m, ap.dogwood_service]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp:size=16m]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
   keycloak:
     profiles: [governance]
     image: quay.io/keycloak/keycloak:26.4
@@ -44,6 +55,12 @@ services:
       KC_HOSTNAME: http://keycloak:8080
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_HEALTH_ENABLED: "true"
+    healthcheck:
+      test: [CMD, bash, -c, "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3; cat <&3 | grep -q '200 OK'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
     volumes: [./.local/custodian-realm.json:/opt/keycloak/data/import/realm.json:ro]
     depends_on:
       migrate: {condition: service_completed_successfully}
@@ -72,14 +89,14 @@ services:
     image: redis:7-alpine
   infisical:
     profiles: [governance]
-    image: infisical/infisical:latest-postgres
-    ports: ["127.0.0.1:8182:8080"]
+    image: infisical/infisical@sha256:36438985877fb5ab99c76ee1a9c73611e44d8518b44a77304b5d4c05451f8c62
+    ports: ["127.0.0.1:${INFISICAL_PORT:-8182}:8080"]
     environment: *vault
     depends_on:
       infisical-migrate: {condition: service_completed_successfully}
   infisical-migrate:
     profiles: [governance]
-    image: infisical/infisical:latest-postgres
+    image: infisical/infisical@sha256:36438985877fb5ab99c76ee1a9c73611e44d8518b44a77304b5d4c05451f8c62
     command: [npm, run, "migration:latest"]
     environment: *vault
     depends_on:

@@ -11,6 +11,11 @@ RUN useradd --uid 10001 --create-home custodian
 USER 10001
 CMD ["uvicorn","ap.api:app","--host","0.0.0.0","--port","8000"]
 
+FROM core AS identity
+USER root
+RUN pip install --no-cache-dir "spiffe==0.4.0"
+USER 10001
+
 FROM core AS ocr
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng poppler-utils && rm -rf /var/lib/apt/lists/*

@@ -1,5 +1,5 @@
 @id("approve_current_revision")
 permit(principal, action == AP::Action::"Post", resource)
 when temporal {
-  formerly AP::Action::"Approve"::request{ input.revision: context.input.revision, input.invoice: context.input.invoice }
+  formerly within 24h AP::Action::"Approve"::request{ input.revision: context.input.revision, input.invoice: context.input.invoice }
 };

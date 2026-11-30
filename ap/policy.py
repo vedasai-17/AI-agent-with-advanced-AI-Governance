@@ -23,6 +23,11 @@ def policy_version():
     return RECONCILIATION_VERSION if reconciliation_mode() else VERSION
 
 
+def temporal_version():
+    rule = (ROOT / "policy/after-edit.dw").read_bytes()
+    return "dogwood-v1-" + hashlib.sha256(rule).hexdigest()[:12]
+
+
 @dataclass(frozen=True)
 class Actor:
     id: str

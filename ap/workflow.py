@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from . import documents, models, storage
 from .db import DATA, URL, Invoice, engine, event, transaction
 from .ledger import submit
+from .runtime import node, require
 from .policy import VERSION, assess, risk_band, route, routing_reasons
 
 
@@ -84,6 +85,7 @@ def provider_error(state, agent):
 
 
 def verify(state):
+    require("verify_invoice")
     with transaction() as s:
         inv = current(s, state)
         if not inv or inv.status != "extracted":
@@ -173,7 +175,14 @@ def graph(saver):
         ("review", review),
         ("post", posting),
     ):
-        builder.add_node(name, fn)
+        actor = {
+            "extract": "extractor",
+            "verify": "verifier",
+            "risk": "review_summary",
+            "review": "reviewer",
+            "post": "poster",
+        }[name]
+        builder.add_node(name, node(actor, fn))
 
     def next_node(state):
         return {

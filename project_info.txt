@@ -11,10 +11,12 @@ The Next.js console supports four demo roles. A clerk uploads and corrects
 invoices, an approver makes a review decision, an auditor looks up the payment
 trail, and an operator can freeze posting or retry a workflow.
 
-The documented demo covers Phases 1–5. Phase 2 is manual entry, Phase 3 adds
+The documented demo covers Phases 1–6. Phase 2 is manual entry, Phase 3 adds
 document extraction and hosted model options, and Phase 4 adds reconciliation
 with risk bands and reason codes. Phase 5 saves and resumes the approval
-workflow with LangGraph and PostgreSQL. The roadmap for Phases 6–8 is in plan.md.
+workflow with LangGraph and PostgreSQL. Phase 6 enforces human and workload
+identity, scoped tools, secrets access and temporal approval policy. Phases 7
+and 8 remain pending separate permission; their roadmap is in plan.md.
 
 
 2. TECHNOLOGIES AND THEIR PURPOSES
@@ -164,7 +166,8 @@ tooling/evaluate_extraction.py and tooling/evaluate_reconciliation.py
 
 ap/workflow.py, compose.governance.yaml, and compose.observability.yaml
   ap/workflow.py runs the Phase 5 graph and its persistent approval interrupt.
-  The governance and observability profiles contain later-phase scaffolding.
+  The governance profile runs Phase 6 controls. Metadata, model lifecycle and
+  observability scaffolding remain for later phases.
   See plan.md for their planned rollout and acceptance checks.
 
 
@@ -280,8 +283,72 @@ commands and demo sequence.
   PNG and JPEG inputs are also bounded by image dimensions.
 - Original documents and beneficiary values stay inside the demo storage.
   Hosted extraction receives only validated field snippets and page numbers.
-- The local demo uses signed sessions and Cedar authorization. The broader
-  identity, workflow orchestration, and observability work follows the roadmap.
+- Earlier profiles use signed local sessions. Phase 6 uses Keycloak RS256
+  sessions, SPIRE workload credentials, Cedar and a live Dogwood history gate.
+  Full model/data lifecycle and observability work follows the roadmap.
 - Phase 4 matched the expected route, risk band, and reason for 40 of 40
   held-out invoices. Twelve went to independent approval, 24 were held, and
   four needed correction. The benchmark recorded zero automatic postings.
+
+
+10. PHASE 6: IDENTITY, POLICY, AND RUNTIME GOVERNANCE
+----------------------------------------------------
+Run after the README setup:
+
+  .\.venv\Scripts\python -m tooling.phase6 --check
+  .\.venv\Scripts\python -m tooling.phase6
+
+  Console     http://localhost:3106
+  API docs    http://localhost:8106/docs
+  Infisical   http://localhost:8186
+
+The launcher uses the governance and orchestration overlays, builds an identity
+image without Phase 7 dependencies, enrolls SPIRE and starts the local services.
+Add --models to fetch GEMINI_API_KEY from Infisical before starting LiteLLM and
+Presidio. Initial seeding reads the ignored .env; subsequent runs retain the
+vault's value. Update the secret in Infisical to rotate it. Local bootstrap
+and machine credentials are stored in ignored .local/infisical.json.
+
+Keycloak authenticates the four finance users and supplies their immutable
+subject identities. The API validates RS256 signature, issuer, audience,
+expiry, and a single finance role. Cedar denies clerks permission to approve
+and denies auditors permission to freeze payments. The approver must also be
+someone other than the uploader or latest editor.
+
+SPIRE attests the API UID 10021 as spiffe://custodian.local/poster and the ledger
+UID 10022 as a separate workload. The posting request carries a JWT-SVID for
+custodian-ledger. The ledger validates the credential and poster subject;
+missing, invalid or wrong-subject credentials cannot post. Database grants
+also prevent the backend role from inserting a ledger row directly.
+
+LangGraph nodes have explicit tools in ap/runtime.py:
+  extractor       read_document, extract_fields
+  verifier        verify_invoice
+  review_summary  explain_checks
+  reviewer        no tools
+  poster          post_payment
+An incompatible tool call records a denial and raises PermissionError. These
+scopes enforce a fixed workflow in trusted code, not arbitrary-code isolation.
+The OCR container separately has no capabilities, a read-only filesystem,
+resource limits, and an internal-only network.
+
+The ledger reads approval events from the database and calls the Dogwood
+service before committing an approved posting. The policy requires approval
+for the same invoice revision. An edit clears the old approval. A timeout,
+policy error or denial leaves an approved invoice queued. Audit events include
+the temporal policy hash, rule, approval revisions and verdict. Replay time
+points express event order, not an approval-expiry requirement.
+
+The freeze and revision checks remain inside the financial transaction.
+Payments use the approved vendor beneficiary and remain simulated ledger
+entries. Eligible invoices still require independent approval.
+
+Verification:
+  .\.venv\Scripts\python -m unittest tests.test_phase6 -v
+  .\.venv\Scripts\python -m tooling.verify_governance
+
+The live verifier needs a fresh Phase 6 database for its reserved synthetic
+12-INV-7011.pdf invoice. It retains its posting and writes the sanitized report
+in docs/phase6-verification.json. The report covers roles, freeze, stale edits,
+agent-tool denial, SPIRE identity, Dogwood, OCR isolation, database privileges,
+and read-only Infisical access. Phase 7 is not started.

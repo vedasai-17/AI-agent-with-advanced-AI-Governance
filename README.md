@@ -12,7 +12,7 @@ The console accepts PDFs and scans. The backend extracts their fields, checks th
 
 ![Custodian invoice detail showing extracted fields, masked beneficiary evidence, and an independent approval status](docs/images/phase3-invoice.png)
 
-Phase 2 supports manual entry. Phase 3 adds invoice extraction and a hosted model option. Phase 4 adds reconciliation, risk bands, and evidence-backed reason codes. Phase 5 adds LangGraph orchestration with saved approval checkpoints. Follow the [architecture and implementation plan](plan.md) for the eight-phase design and governance roadmap.
+Phases 1–6 are implemented. Phase 6 adds Keycloak roles, SPIRE workload identity, Infisical secrets, Cedar authorization, scoped agent tools, and a live Dogwood approval-history gate. Phases 7 and 8 remain pending. Follow the [architecture and implementation plan](plan.md) for the full design.
 
 ## Features
 
@@ -23,6 +23,9 @@ Phase 2 supports manual entry. Phase 3 adds invoice extraction and a hosted mode
 - Match vendor and beneficiary details, purchase orders, service receipts, totals, and prior payments. Hold a rescan when its invoice number already has an active review or payment for the same vendor.
 - Review or reject invoices. Trace one simulated ledger posting back to its approval, evidence, and audit events.
 - Resume a saved approval after restarting the API. Graph retries and concurrent approvals return one payment reference.
+- Enforce separate human roles with Keycloak and authenticate ledger calls using short-lived SPIRE JWT-SVIDs.
+- Deny posting tools to extraction and summary nodes. Invalidate approvals after edits, recheck the freeze at commit, and audit policy denials.
+- Fetch the Gemini key from Infisical with a read-only gateway identity before starting LiteLLM.
 
 ## Tech stack
 
@@ -32,9 +35,10 @@ Phase 2 supports manual entry. Phase 3 adds invoice extraction and a hosted mode
 | Storage and ledger | PostgreSQL, SQLAlchemy, MinIO, boto3 |
 | Invoice extraction | pypdf, Poppler, Tesseract, Pillow |
 | Hosted model integration | Presidio, LiteLLM, OpenAI GPT-4o mini and Groq GPT-OSS 20B, or Gemini 3.1 Flash-Lite |
+| Workflow and governance | LangGraph, Keycloak, SPIRE, Infisical, Cedar, Dogwood |
 | Local deployment and testing | Docker Compose, unittest, FastAPI TestClient |
 
-The design also includes LangGraph, Keycloak, SPIRE, Infisical, Cedar, Dogwood, Great Expectations, OpenMetadata, MLflow, DeepEval, Langfuse, Prometheus, and Grafana. Their planned roles and acceptance checks are in [plan.md](plan.md).
+Later phases cover Great Expectations, OpenMetadata, MLflow, DeepEval, Langfuse, Prometheus, and Grafana. Their planned roles and acceptance checks are in [plan.md](plan.md).
 
 ## Run locally
 
@@ -50,7 +54,34 @@ py -3.13 -m venv .venv
 
 Bootstrap generates local credentials in the ignored `.env`. The clerk, approver, auditor, and operator passwords are the corresponding `DEMO_*` values.
 
-For the current demo, start [Phase 5 persistent workflows](#run-phase-5-persistent-workflows) after setup.
+For the current demo, start [Phase 6 governance](#run-phase-6-governance) after setup.
+
+### Run Phase 6 governance
+
+```powershell
+.\.venv\Scripts\python -m tooling.phase6 --check
+.\.venv\Scripts\python -m tooling.phase6
+```
+
+Open [the Phase 6 console](http://localhost:3106) or [API docs](http://localhost:8106/docs). Use the four `DEMO_*` passwords in `.env`; Keycloak authenticates these users. The launcher builds the services, enrolls the SPIRE node, and starts the ledger, restricted OCR, Dogwood, Keycloak, and Infisical. The first Dogwood build compiles Rust and can take several minutes. Existing project volumes are retained.
+
+To enable Gemini, set `GEMINI_API_KEY` in the ignored `.env`, then run:
+
+```powershell
+.\.venv\Scripts\python -m tooling.phase6 --models
+```
+
+The launcher seeds the key into the local Infisical project once, authenticates a project-viewer machine identity, fetches the key, and passes it to LiteLLM at startup. Infisical is available locally on port 8186. Bootstrap administrator credentials and gateway machine credentials stay in ignored `.local/infisical.json`. To rotate the provider key after initial seeding, update it in Infisical and rerun the launcher. It does not overwrite an existing vault secret from `.env`.
+
+Without `--models`, invoices use local extraction. Both modes retain independent approval for every eligible invoice. Run the live acceptance script on a fresh Phase 6 database before uploading its reserved `12-INV-7011.pdf` sample:
+
+```powershell
+.\.venv\Scripts\python -m tooling.verify_governance
+```
+
+The verifier records a payment and leaves the audit evidence available. It writes a sanitized [verification report](docs/phase6-verification.json). A second unused fixture can be selected with `--sample 22-INV-7021.pdf`; otherwise use a fresh sandbox rather than deleting existing evidence. The static ledger token remains a compatibility option for earlier phases; the governed ledger accepts SPIRE credentials only.
+
+Phase 6 is a single-host learning deployment. Keycloak uses a local password grant and SPIRE uses Unix UID selectors. Node tool scopes constrain the fixed workflow in trusted application code; they do not isolate arbitrary Python code. Stronger workload attestation and browser authorization-code login belong to a production deployment design.
 
 ### Run Phase 3 with local extraction
 
@@ -174,10 +205,12 @@ Phase 4 matched the expected route, risk band, and reason code for all 40 held-o
 
 The Phase 5 regression run passed 36 tests across document intake, reconciliation, gateway contracts, and persistent approvals. The local PostgreSQL acceptance check resumed approvals across two API process restarts, returned one payment for concurrent approvals, and completed a rejection with no posting. The replay test also covers a lost response after the ledger committed.
 
-Run the Phase 2–5 acceptance checks locally. Scan tests need Tesseract and Poppler on PATH. On Windows, `tesserocr` with English `eng.traineddata` in `.local` also supports scan tests.
+The Phase 6 regression run passed 54 tests, including signed-token rejection, tool denial, and fail-closed temporal-policy checks. Live Docker checks cover all four Keycloak roles, denied self-approval, a denied ledger caller, a fresh SPIRE-authenticated posting, a stale approval after editing, a freeze, OCR isolation, database privilege separation, and read-only Infisical access. Real Gemini extraction and summary calls also passed through the vault-configured LiteLLM gateway. See [the recorded live checks](docs/phase6-verification.json).
+
+Run the Phase 2–6 acceptance checks locally. Scan tests need Tesseract and Poppler on PATH. On Windows, `tesserocr` with English `eng.traineddata` in `.local` also supports scan tests.
 
 ```powershell
-.\.venv\Scripts\python -m unittest tests.test_phase2 tests.test_phase3 tests.test_phase4 tests.test_phase5 tests.test_gateways -v
+.\.venv\Scripts\python -m unittest tests.test_phase2 tests.test_phase3 tests.test_phase4 tests.test_phase5 tests.test_phase6 tests.test_gateways -v
 .\.venv\Scripts\python -m tooling.evaluate_extraction
 .\.venv\Scripts\python -m tooling.evaluate_reconciliation
 ```
@@ -208,8 +241,8 @@ Interview_Project_Explanation.txt  Spoken walkthrough and interview questions
 
 ## Future work
 
-- Phase 6 adds identity, policy, and runtime governance acceptance checks. It is the next approval checkpoint.
-- Later phases exercise workload identity, data lineage, prompt promotion, and audit reconstruction.
+- Phase 7, pending permission, adds data lineage, reference-batch quality gates, and prompt promotion.
+- Phase 8 adds the full operations and observability demonstration.
 - Broaden the benchmark to cover more supplier layouts, OCR quality levels, taxes, and invoice totals.
 
 ## Contributing

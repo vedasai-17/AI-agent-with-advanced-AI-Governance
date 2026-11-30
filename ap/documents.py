@@ -92,6 +92,9 @@ def read_pages(data):
 
 
 def pages_for(data):
+    from .runtime import require
+
+    require("read_document")
     endpoint = os.getenv("OCR_URL")
     if endpoint:
         r = httpx.post(endpoint + "/read", content=data, timeout=210)

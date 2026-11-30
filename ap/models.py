@@ -143,6 +143,9 @@ def call(agent, body, run):
 
 
 def extract(fields, evidence, run):
+    from .runtime import require
+
+    require("extract_fields")
     if not os.getenv("LITELLM_URL"):
         return {"provider": "local", "model": "label-reader", "prompt": "1"}
     answer, meta = call(
@@ -174,6 +177,9 @@ def extract(fields, evidence, run):
 
 
 def explain(findings, run):
+    from .runtime import require
+
+    require("explain_checks")
     summary_input = [
         {
             "code": finding.get("reason", finding["code"]),

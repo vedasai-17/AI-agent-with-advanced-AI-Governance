@@ -6,14 +6,25 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
 
-from .db import Control, Invoice, Posting, Vendor, event, transaction
-from .policy import Actor, allowed, assess, policy_version, reconciliation_mode, route
+from .db import Control, Event, Invoice, Posting, Vendor, event, transaction
+from .policy import (
+    Actor,
+    allowed,
+    assess,
+    policy_version,
+    reconciliation_mode,
+    route,
+    temporal_version,
+)
 
 POSTER = Actor("poster", "service")
 app = FastAPI(title="Custodian internal ledger", docs_url=None, redoc_url=None)
 
 
 def submit(run, revision):
+    from .runtime import require
+
+    require("post_payment")
     url = os.getenv("LEDGER_URL")
     if not url:
         return post(run, revision)
@@ -34,6 +45,9 @@ def submit(run, revision):
 
 
 def post(run, revision, actor=POSTER, workload=None):
+    from .runtime import require
+
+    require("post_payment")
     with transaction() as s:
         inv = s.get(Invoice, run)
         if not inv:
@@ -61,14 +75,47 @@ def post(run, revision, actor=POSTER, workload=None):
             inv.last_editor,
         )
         approved = bool(independent and inv.approved_revision == revision)
+        if approved and os.getenv("DOGWOOD_URL"):
+            history = s.scalars(
+                select(Event)
+                .where(Event.run == run, Event.action == "approved")
+                .order_by(Event.id)
+            ).all()
+            temporal_allowed = False
+            try:
+                response = httpx.post(
+                    os.environ["DOGWOOD_URL"] + "/authorize",
+                    json={
+                        "invoice": run,
+                        "revision": revision,
+                        "approvals": [e.details["revision"] for e in history],
+                    },
+                    timeout=7,
+                )
+                response.raise_for_status()
+                temporal_allowed = response.json().get("allowed") is True
+            except (httpx.HTTPError, ValueError):
+                pass
+            event(
+                s,
+                run,
+                actor.id,
+                "temporal_policy",
+                revision=revision,
+                permitted=temporal_allowed,
+                policy=temporal_version(),
+                rule="approve_current_revision",
+                approvals=[e.details["revision"] for e in history],
+            )
+            approved = approved and temporal_allowed
         frozen = s.get(Control, 1).frozen
-        context = dict(
-            frozen=frozen,
-            ready=inv.status in ("ready", "queued"),
-            verified=expected in ("ready", "review"),
-            auto=expected == "ready",
-            approved=approved,
-        )
+        context = {
+            "frozen": frozen,
+            "ready": inv.status in ("ready", "queued"),
+            "verified": expected in ("ready", "review"),
+            "auto": expected == "ready",
+            "approved": approved,
+        }
         permitted = allowed(actor, "post", run, **context)
         event(
             s,
@@ -88,7 +135,7 @@ def post(run, revision, actor=POSTER, workload=None):
                     expected
                     if expected not in ("ready", "review")
                     else "queued"
-                    if frozen
+                    if frozen or (independent and inv.approved_revision == revision)
                     else "review"
                 )
                 inv.findings = checks
@@ -140,8 +187,19 @@ def endpoint(body: PostRequest, authorization: str = Header(default="")):
         token = os.environ.get("LEDGER_TOKEN")
         valid = bool(token and hmac.compare_digest(authorization, "Bearer " + token))
     if not valid:
+        with transaction() as session:
+            event(
+                session,
+                body.invoice,
+                "unrecognized_workload",
+                "tool_denied",
+                tool="post_payment",
+            )
         raise HTTPException(403, "Unrecognized workload")
     try:
-        return {"status": post(body.invoice, body.revision, workload=workload)}
+        from .runtime import scope
+
+        with scope("poster", body.invoice):
+            return {"status": post(body.invoice, body.revision, workload=workload)}
     except LookupError as exc:
         raise HTTPException(404, "Unknown invoice") from exc

@@ -12,6 +12,8 @@ for key in (
     "OIDC_ISSUER",
     "OCR_URL",
     "LEDGER_URL",
+    "SPIFFE_ENDPOINT_SOCKET",
+    "DOGWOOD_URL",
     "MLFLOW_TRACKING_URI",
     "LANGFUSE_PUBLIC_KEY",
 ):

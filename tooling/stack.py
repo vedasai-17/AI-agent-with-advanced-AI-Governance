@@ -9,6 +9,11 @@ from .bootstrap import ROOT, main as bootstrap
 
 
 def vault():
+    from .vault import STATE, fetch
+
+    if STATE.exists():
+        fetch()
+        return
     import httpx
 
     url = os.environ.get("INFISICAL_URL", "http://localhost:8182") + "/api"

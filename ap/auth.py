@@ -1,11 +1,12 @@
 import hmac
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 
 import httpx
 import jwt
 from fastapi import HTTPException, Request
+
 from .policy import Actor
 
 ROLES = ("clerk", "approver", "auditor", "operator")
@@ -20,16 +21,19 @@ def jwks():
 
 def sign_in(user, password):
     if os.getenv("OIDC_ISSUER"):
-        result = httpx.post(
-            os.environ["OIDC_INTERNAL"] + "/protocol/openid-connect/token",
-            data={
-                "grant_type": "password",
-                "client_id": "custodian",
-                "username": user,
-                "password": password,
-            },
-            timeout=10,
-        )
+        try:
+            result = httpx.post(
+                os.environ["OIDC_INTERNAL"] + "/protocol/openid-connect/token",
+                data={
+                    "grant_type": "password",
+                    "client_id": "custodian",
+                    "username": user,
+                    "password": password,
+                },
+                timeout=10,
+            )
+        except httpx.HTTPError as exc:
+            raise HTTPException(503, "Identity service unavailable") from exc
         if result.status_code == 200:
             return result.json()["access_token"]
     else:
@@ -41,7 +45,7 @@ def sign_in(user, password):
                     "role": user,
                     "iss": "custodian-demo",
                     "aud": "custodian",
-                    "exp": datetime.now(timezone.utc) + timedelta(hours=2),
+                    "exp": datetime.now(UTC) + timedelta(hours=2),
                 },
                 os.environ["SESSION_SECRET"],
                 algorithm="HS256",
@@ -64,6 +68,7 @@ def identity(request: Request):
                 algorithms=["RS256"],
                 audience="custodian",
                 issuer=os.environ["OIDC_ISSUER"],
+                options={"require": ["sub", "exp", "iss", "aud"]},
             )
             roles = set(data["realm_access"]["roles"]).intersection(ROLES)
             if len(roles) != 1:
@@ -75,6 +80,7 @@ def identity(request: Request):
             algorithms=["HS256"],
             audience="custodian",
             issuer="custodian-demo",
+            options={"require": ["sub", "exp", "iss", "aud"]},
         )
         return Actor(data["sub"], data["role"])
     except (jwt.PyJWTError, ValueError, KeyError):

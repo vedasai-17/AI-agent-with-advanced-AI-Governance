@@ -11,11 +11,11 @@ Custodian is a learning project for a bank's accounts payable team. It records t
 | 3. Document extraction and model gateway | Read text PDFs locally with pypdf. Use Tesseract on scans, retain masked page evidence, and route incomplete extraction for correction. LiteLLM connects to OpenAI for extraction and Groq for the reviewer summary, with Gemini available for both stages using one key. Validate the hosted output against local evidence and retain the independent approval step. |
 | 4. Matching and risk assessment | Reconcile invoices against vendor records, purchase orders, service receipts, totals, pending copies and prior payments. Persist the risk band, specific reason codes and source references before asking a model for a review summary. Keep independent approval in force. |
 | 5. Agent orchestration | LangGraph connects extraction, verification, summary, independent review and posting. PostgreSQL checkpoints preserve the paused review. The API resumes the same thread after an authorized decision, and ledger retries return one posting. |
-| 6. Identity, policy and runtime governance | Enforce Keycloak human identity, SPIRE workload credentials, Infisical secrets, Cedar authorization and the revision-bound approval rule. Replay the temporal example with Dogwood. Verify restricted tools, denial paths and payment freeze. |
+| 6. Identity, policy and runtime governance | Implemented: Keycloak roles, SPIRE JWT-SVIDs, read-only Infisical gateway credentials, Cedar authorization, node tool permissions, and a live Dogwood gate at posting. Verified freeze, denied tools, stale approvals, and one authenticated posting. |
 | 7. Data and model lifecycle | Validate reference batches with Great Expectations and publish catalog metadata and lineage to OpenMetadata. Register candidate prompts in MLflow and use DeepEval and exact checks to gate promotion. |
 | 8. Operations and demonstration | Link ledger events, policy decisions, model traces and run IDs. Observe failures in Grafana and Langfuse. Reconstruct one posting from the ledger reference and demonstrate recovery while preserving exactly one posting. |
 
-Phases 6–8 describe the target architecture. The repository contains scaffolding for those phases, and each phase needs its own approval and acceptance check before it becomes an active demo milestone.
+Phases 1–6 are implemented. Phases 7 and 8 remain planned and require separate user permission. The Phase 6 launcher enables neither metadata/model lifecycle services nor seed validation from Phase 7.
 
 ## Business workflow
 
@@ -45,12 +45,12 @@ flowchart LR
     Gateway --> Groq[Groq reviewer summary]
     API --> Ledger[Internal payment ledger]
     Ledger --> Postgres
-    Keycloak[Keycloak human identity] -. target .-> API
-    SPIRE[SPIRE workload identity] -. target .-> Ledger
-    Vault[Infisical secrets] -. target .-> Gateway
-    Policy[Cedar policy and Dogwood temporal rules] -. target .-> API
-    Policy -. target .-> Ledger
-    Graph[LangGraph checkpoints and approval interrupts] -. target .-> API
+    Keycloak[Keycloak human identity] --> API
+    SPIRE[SPIRE workload identity] --> Ledger
+    Vault[Infisical secrets via launcher] --> Gateway
+    Policy[Cedar policy and Dogwood temporal rules] --> API
+    Policy --> Ledger
+    Graph[LangGraph checkpoints and approval interrupts] --> API
     Loader[Seed loader and Great Expectations] -. target .-> Postgres
     Postgres -. catalog and lineage .-> Catalog[OpenMetadata · PostgreSQL · Elasticsearch]
     Registry[MLflow and DeepEval] -. prompt promotion .-> API
@@ -69,7 +69,7 @@ The base Compose profile runs the console, API, database migration, ledger, Post
 | Original and archive storage | MinIO, boto3 | Content-addressed originals and archived JSON events. Object retention protects the audit copies. |
 | OCR and data projection | pypdf, Poppler, Tesseract, Pillow, Presidio | Parse embedded text first. OCR scanned pages and images. Ship only validated snippets to hosted extraction. |
 | Model gateway | LiteLLM, OpenAI GPT-4o mini, Groq-hosted GPT-OSS 20B, Gemini 3.1 Flash-Lite | JSON field extraction and a short summary from approved finding codes. The optional Gemini overlay uses one Gemini key for both calls. |
-| Agent and authorization | LangGraph, Cedar, Dogwood | Target graph checkpoints and review interrupts, service authorization and temporal approval rules. |
+| Agent and authorization | LangGraph, Cedar, Dogwood | Saved review interrupts, fixed node tool scopes, service authorization and a temporal gate at posting. |
 | Identity and secrets | Keycloak, SPIRE, Infisical, Redis | Human roles, short-lived workload identity and central provider secrets. |
 | Metadata and data quality | OpenMetadata, PostgreSQL, Elasticsearch, Great Expectations | Catalog, ownership, sensitivity tags, ledger lineage and reference batch validation. |
 | Model lifecycle | MLflow, DeepEval | Prompt registry, candidate validation, held-out comparison and approved alias promotion. |
@@ -110,6 +110,21 @@ The orchestration profile runs extraction, verification, the optional summary, i
 The PostgreSQL saver creates its schema at API startup. Per-invoice advisory locks serialize graph invocations across processes. Financial writes continue to use the ledger transaction lock. Graph state contains the invoice ID, revision, and status. Invoice evidence and approvals stay in the business records. The detail response exposes the workflow thread, pending steps, and whether approval is waiting.
 
 A crash before checkpointing a successful ledger call can replay that node. Ledger uniqueness and the existing posting lookup preserve the original payment reference. Revising evidence clears the approval and starts a new thread. A stale decision receives a conflict response.
+
+### Phase 6 enforcement and deployment
+
+Run `python -m tooling.phase6` after bootstrap. It uses `compose.yaml`, `compose.governance.yaml`, and `compose.orchestration.yaml`, with ports 3106 for the console, 8106 for the API, and 8186 for Infisical. Add `--models` to include Presidio and LiteLLM with the Gemini overlay. `--check` validates the Compose configuration; `--no-build` reuses existing images. The dedicated identity image installs SPIFFE dependencies without enabling Phase 7 libraries.
+
+1. **Human identity:** Keycloak issues RS256 tokens for clerk, approver, auditor and operator. The API validates signature, issuer, audience, expiry and exactly one finance role. Approval stores the immutable Keycloak subject ID; Cedar requires a separate uploader/editor and approver.
+2. **Workload identity:** SPIRE attests the local API UID 10021 as `spiffe://custodian.local/poster` and the ledger UID 10022 as a separate workload. The API obtains a short-lived JWT-SVID for audience `custodian-ledger`. The ledger validates it through its own Workload API connection, checks the poster subject, and audits denied callers without recording tokens. The backend database role cannot insert ledger rows.
+3. **Secrets:** the local Infisical bootstrap creates a project, a machine identity with project-viewer access, and Universal Auth credentials. For Gemini startup the launcher fetches the provider key using this identity and supplies the gateway environment. The secret is seeded once; rotation happens in Infisical. Bootstrap material stays under ignored `.local`; the initial provider key remains in ignored `.env`. The tested Infisical image is pinned by digest because its API uses the v2 workspace and v3 raw-secret routes.
+4. **Tool controls:** graph nodes run in explicit scopes. Extraction gets `read_document` and `extract_fields`; verification gets `verify_invoice`; the summary gets `explain_checks`; review has no tools; posting gets `post_payment`. Both ledger submission and local posting helpers reject an incompatible scope and record a denial. These are permissions around a fixed trusted graph, not a sandbox for arbitrary agent-generated Python.
+5. **Temporal authorization:** immediately before posting an independently approved revision, the ledger loads recorded approval events and asks the internal Dogwood service to replay them. The policy must find an approval for the same invoice and revision. Old approvals cannot authorize a new revision. A policy error, timeout or denial leaves the invoice queued. The audit records the rule, policy hash, revision, approval history and verdict. The database revision check, freeze check and payment uniqueness still apply in the same financial transaction. Replay timestamps express event order; this rule does not implement approval expiration.
+6. **Restricted processing and operations:** OCR runs without capabilities on an internal-only document network, with a read-only filesystem, bounded temporary storage, and CPU, PID and memory limits. Only the operator can freeze payments. A freeze is rechecked at the posting boundary; a later edit clears prior approval and creates a new workflow thread. Posting remains a local ledger transaction.
+
+`python -m tooling.verify_governance` tests the live stack and writes `docs/phase6-verification.json`. Its reserved synthetic invoice must not already be posted in that sandbox. The test deliberately retains its payment and evidence. Unit tests cover identity claims, wrong node tools, temporal denial and outage; the existing workflow tests cover restart, rejection, stale revision and concurrent retry. Independent approval stays enabled for all eligible invoices.
+
+This deployment uses Keycloak's local password grant and SPIRE's single-host UID attestation. Production browser login, stronger attestation, TLS between services and secrets delivery without gateway environment variables require deployment-specific work. The presence of these controls is not a claim of regulatory certification.
 
 ### Governance evidence
 
