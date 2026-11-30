@@ -12,6 +12,35 @@ from tooling.registry import promote
 
 
 class GatewayTests(unittest.TestCase):
+    def test_gemini_uses_both_gateway_aliases(self):
+        aliases = []
+
+        def transport(url, **kwargs):
+            payload = kwargs["json"]
+            aliases.append(payload["model"])
+            body = {
+                "model": "gemini-3.1-flash-lite",
+                "choices": [{"message": {"content": "{}"}}],
+            }
+            return httpx.Response(200, json=body, request=httpx.Request("POST", url))
+
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "HOSTED_MODEL_PROVIDER": "gemini",
+                    "LITELLM_URL": "http://gateway/v1",
+                    "LITELLM_KEY": "test",
+                },
+            ),
+            patch("httpx.post", side_effect=transport),
+        ):
+            for role in ("extraction", "risk"):
+                _, meta = models.call(role, "{}", "a" * 32)
+                self.assertEqual(meta["provider"], "Gemini")
+                self.assertEqual(meta["model"], "gemini-3.1-flash-lite")
+        self.assertEqual(aliases, ["ap-extract", "ap-risk"])
+
     def test_hosted_requests_are_grounded_and_masked(self):
         pages = [
             "Vendor ID: V-101\nInvoice no: INV-1000\nInvoice date: 2026-04-15\nPurchase order: PO-1000\nCurrency: INR\nLine amount: 18400.00\nTotal due: 18400.00\nAccount number: 990011220011\nContact: someone@example.test"

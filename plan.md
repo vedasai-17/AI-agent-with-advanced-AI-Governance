@@ -8,14 +8,14 @@ Custodian is a learning project for a bank's accounts payable team. It records t
 | --- | --- |
 | 1. Map the invoice journey | Create a fictional vendor, purchase order, service receipt and five labeled demo invoices. Review the expected outcomes against the source records. |
 | 2. Manual accounts payable | Run the Next.js console, FastAPI services, PostgreSQL and MinIO. A clerk uploads and types in the details. A separate approver authorizes a single simulated posting. Repeated approvals and retries keep the same payment reference. |
-| 3. Document extraction and model gateway | Read text PDFs locally with pypdf. Use Tesseract on scans, retain masked page evidence, and route incomplete extraction for correction. OpenAI supplies structured extraction through LiteLLM and Groq explains verified checks. Validate the hosted output against local evidence and retain the independent approval step. The live provider acceptance test requires both API keys. |
-| 4. Matching and risk assessment | After approval, implement and evaluate the full reconciliation and risk policy against purchase orders, service receipts, vendor records, duplicates and prior payments. Use a deterministic risk band and reason codes. |
+| 3. Document extraction and model gateway | Read text PDFs locally with pypdf. Use Tesseract on scans, retain masked page evidence, and route incomplete extraction for correction. LiteLLM connects to OpenAI for extraction and Groq for the reviewer summary, with Gemini available for both stages using one key. Validate the hosted output against local evidence and retain the independent approval step. |
+| 4. Matching and risk assessment | Reconcile invoices against vendor records, purchase orders, service receipts, totals, pending copies and prior payments. Persist the risk band, specific reason codes and source references before asking a model for a review summary. Keep independent approval in force. |
 | 5. Agent orchestration | Connect extraction, verification, risk, routing and posting through LangGraph. Persist workflow checkpoints in PostgreSQL and verify interruption, restart and independent resume. |
 | 6. Identity, policy and runtime governance | Enforce Keycloak human identity, SPIRE workload credentials, Infisical secrets, Cedar authorization and the revision-bound approval rule. Replay the temporal example with Dogwood. Verify restricted tools, denial paths and payment freeze. |
 | 7. Data and model lifecycle | Validate reference batches with Great Expectations and publish catalog metadata and lineage to OpenMetadata. Register candidate prompts in MLflow and use DeepEval and exact checks to gate promotion. |
 | 8. Operations and demonstration | Link ledger events, policy decisions, model traces and run IDs. Observe failures in Grafana and Langfuse. Reconstruct one posting from the ledger reference and demonstrate recovery while preserving exactly one posting. |
 
-Phases 4–8 describe the target architecture. The repository contains earlier scaffolding for those phases, and each phase needs its own approval and acceptance check before it becomes an active demo milestone.
+Phases 5–8 describe the target architecture. The repository contains scaffolding for those phases, and each phase needs its own approval and acceptance check before it becomes an active demo milestone.
 
 ## Business workflow
 
@@ -68,7 +68,7 @@ The base Compose profile runs the console, API, database migration, ledger, Post
 | Business storage | PostgreSQL, SQLAlchemy, psycopg | Invoice revisions, vendor master, purchase orders, receipts, payment history, approvals, postings and audit events. Monetary values use paise. |
 | Original and archive storage | MinIO, boto3 | Content-addressed originals and archived JSON events. Object retention protects the audit copies. |
 | OCR and data projection | pypdf, Poppler, Tesseract, Pillow, Presidio | Parse embedded text first. OCR scanned pages and images. Ship only validated snippets to hosted extraction. |
-| Model gateway | LiteLLM, OpenAI GPT-4o mini, Groq-hosted GPT-OSS 20B | JSON field extraction and a short summary from approved finding codes. Environment variables can change the underlying models. |
+| Model gateway | LiteLLM, OpenAI GPT-4o mini, Groq-hosted GPT-OSS 20B, Gemini 3.1 Flash-Lite | JSON field extraction and a short summary from approved finding codes. The optional Gemini overlay uses one Gemini key for both calls. |
 | Agent and authorization | LangGraph, Cedar, Dogwood | Target graph checkpoints and review interrupts, service authorization and temporal approval rules. |
 | Identity and secrets | Keycloak, SPIRE, Infisical, Redis | Human roles, short-lived workload identity and central provider secrets. |
 | Metadata and data quality | OpenMetadata, PostgreSQL, Elasticsearch, Great Expectations | Catalog, ownership, sensitivity tags, ledger lineage and reference batch validation. |
@@ -90,6 +90,19 @@ The base Compose profile runs the console, API, database migration, ledger, Post
 
 Duplicate protection uses a unique invoice posting plus the vendor and invoice-number key and a purchase-order reservation in the sandbox. The ledger serializes financial state changes with the freeze check. Returns and retries read the existing payment reference. A model outage leaves extraction recoverable. An unreadable total or a disagreement between model and evidence leaves the invoice unposted for correction.
 
+### Phase 4 reconciliation rules
+
+| Evidence | Risk band and outcome |
+| --- | --- |
+| Vendor, order, beneficiary, currency, amount, receipt, line sum or duplicate check fails | High risk and held. A specific failed check identifies the reference record where available. |
+| Required field is absent or the document is ambiguous | Unassessed and sent to correction, provided no hold has already taken precedence. |
+| References match and the total exceeds INR 25,000, or the evidence was revised | Medium risk and independent approval required. |
+| All checks pass on the original invoice at or below INR 25,000 | Low risk and independent approval required. |
+
+Phase 4 detects an active copy using the vendor and invoice number before any payment is made. The active copy check and queue transition share the database transaction. Historical and posted copies have distinct reason codes. A rejected original releases its claim and an operator can re-evaluate a blocked copy. The ledger repeats the checks against current reference data before posting.
+
+The summary model receives only the approved set of check outcomes and reason codes. The workflow records its output separately from the reconciliation decision. A model summary failure creates an audit event and the recorded hold or review status remains in force.
+
 ### Six governance layers
 
 | Layer | What to prove |
@@ -103,8 +116,9 @@ Duplicate protection uses a unique invoice posting plus the vendor and invoice-n
 
 ## Acceptance, rollout and limits
 
-- Run the relevant API and browser tests in isolated Docker project volumes. Start with manual approval, then enable local extraction, then add the hosted profile with both real keys. Keep independent approval active through Phase 3.
-- For Phase 3, confirm an embedded-text PDF and a scan populate the same key fields, an unreadable total reaches correction, and captured model and trace data contain no seeded account number. Run the two-provider smoke test as a separate check.
+- Run the relevant API and browser tests in isolated Docker project volumes. Start with manual approval, enable local extraction, then add the chosen hosted profile. Keep independent approval active through Phase 3.
+- For Phase 3, confirm an embedded-text PDF and a scan populate the same key fields, an unreadable total reaches correction, and captured model and trace data contain no seeded account number. Run the live extraction and summary smoke test as a separate check.
+- For Phase 4, verify a PDF and its rescan compete for one approval slot, confirm the ledger rechecks current reference data, and compare routes and reason codes against the [40-invoice reconciliation report](evaluation/phase4.json).
 - For later phases, test altered beneficiaries, duplicate documents, missing receipts, expired approvals, concurrent retries, a provider outage, service authorization and an operator freeze. Compare every result against expected status and ledger count.
 - Evaluate with synthetic samples kept separate from prompt examples. Compare exact critical-field accuracy to the PDF-text-only baseline. Report missing and incorrect fields explicitly. Check auto-post precision and eligible coverage only when the payment policy phase is approved.
 - This sandbox accepts one INR invoice per seeded purchase order. It uses a small set of synthetic layouts and fake beneficiary data. The next phase of testing can broaden layouts, taxes, OCR quality and reconciliation coverage.

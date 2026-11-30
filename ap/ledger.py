@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from .db import Control, Invoice, Posting, Vendor, event, transaction
-from .policy import Actor, VERSION, allowed, assess, route
+from .policy import Actor, allowed, assess, policy_version, reconciliation_mode, route
 
 POSTER = Actor("poster", "service")
 app = FastAPI(title="Custodian internal ledger", docs_url=None, redoc_url=None)
@@ -39,7 +39,7 @@ def post(run, revision, actor=POSTER, workload=None):
         if not inv:
             raise LookupError(run)
         if actor != POSTER:
-            event(s, run, actor.id, "tool_denied", tool="post", policy=VERSION)
+            event(s, run, actor.id, "tool_denied", tool="post", policy=policy_version())
             return "denied"
         if revision != inv.revision:
             event(
@@ -76,10 +76,11 @@ def post(run, revision, actor=POSTER, workload=None):
             actor.id,
             "posting_policy",
             revision=revision,
-            policy=VERSION,
+            policy=policy_version(),
             permitted=permitted,
             workload=workload or actor.id,
             **context,
+            **({"checks": checks} if reconciliation_mode() else {}),
         )
         if not permitted:
             if context["ready"]:
@@ -115,7 +116,7 @@ def post(run, revision, actor=POSTER, workload=None):
             amount=f["amount"],
             revision=revision,
             approved_by=inv.approved_by,
-            policy=VERSION,
+            policy=policy_version(),
             models=inv.models,
             workload=workload or actor.id,
         )

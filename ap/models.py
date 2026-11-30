@@ -24,6 +24,12 @@ EXTRACTION_FIELDS = (
 )
 
 
+def hosted_provider(agent):
+    if os.getenv("HOSTED_MODEL_PROVIDER") == "gemini":
+        return "Gemini"
+    return "OpenAI" if agent == "extraction" else "Groq"
+
+
 def prompt(agent):
     if os.getenv("MLFLOW_TRACKING_URI"):
         import mlflow
@@ -85,9 +91,10 @@ def call(agent, body, run):
     endpoint = os.environ["LITELLM_URL"]
     alias = "ap-extract" if agent == "extraction" else "ap-risk"
     template, version = prompt(agent)
+    provider = hosted_provider(agent)
     request = {
         "model": alias,
-        "max_tokens": 500 if agent == "extraction" else 1024,
+        "max_tokens": 500 if agent == "extraction" and provider != "Gemini" else 1024,
         "messages": [
             {"role": "system", "content": template},
             {"role": "user", "content": body},
@@ -113,7 +120,7 @@ def call(agent, body, run):
         FAILURES.labels(agent).inc()
         raise
     meta = dict(
-        provider="OpenAI" if agent == "extraction" else "Groq",
+        provider=provider,
         model=output.get("model", alias),
         alias=alias,
         prompt=version,
@@ -167,13 +174,21 @@ def extract(fields, evidence, run):
 
 
 def explain(findings, run):
-    failed = [v["code"] for v in findings if not v["passed"]]
+    summary_input = [
+        {
+            "code": finding.get("reason", finding["code"]),
+            "passed": finding["passed"],
+            "level": finding["level"],
+        }
+        for finding in findings
+    ]
+    failed = [v["code"] for v in summary_input if not v["passed"]]
     if not os.getenv("LITELLM_URL"):
         return (
             "Review " + ", ".join(failed) if failed else "All reference checks passed."
         ), {"provider": "local", "model": "reason-codes", "prompt": "1"}
     return call(
         "risk",
-        json.dumps([{k: r[k] for k in ("code", "passed", "level")} for r in findings]),
+        json.dumps(summary_input),
         run,
     )

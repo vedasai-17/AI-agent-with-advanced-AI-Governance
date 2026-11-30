@@ -2,7 +2,7 @@
 
 import os
 from ap.documents import parse
-from ap.models import explain, extract
+from ap.models import explain, extract, hosted_provider
 
 
 def main():
@@ -28,11 +28,13 @@ def main():
     if (
         f.get("ambiguous")
         or not summary.strip()
-        or first["provider"] != "OpenAI"
-        or second["provider"] != "Groq"
+        or first["provider"] != hosted_provider("extraction")
+        or second["provider"] != hosted_provider("risk")
     ):
         raise SystemExit("Hosted smoke test failed")
-    print("Gateway smoke passed for OpenAI extraction and Groq summary. Run " + run)
+    print(
+        f"Gateway smoke passed for {first['provider']} extraction and {second['provider']} summary. Run {run}"
+    )
 
 
 if __name__ == "__main__":

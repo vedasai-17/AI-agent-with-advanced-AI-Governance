@@ -9,6 +9,11 @@
   background: var(--bg);
   font-size: 16px;
 }
+
+.finding-reference {
+  margin-top: 0.25rem;
+  overflow-wrap: anywhere;
+}
 * {
   box-sizing: border-box;
 }

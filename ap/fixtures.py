@@ -2,6 +2,8 @@
 
 import os
 
+from sqlalchemy import select
+
 from .db import Historical, Order, Receipt, Vendor, transaction
 
 VENDORS = [
@@ -60,30 +62,32 @@ def seed(rows=None):
     if len({r["po"] for r in rows}) != len(rows) or any(
         r["vendor"] not in {v[0] for v in VENDORS}
         or type(r["amount"]) is not int
-        or r["amount"] <= 0
+        or not 0 < r["amount"] <= 2_147_483_647
         for r in rows
     ):
         raise ValueError("Invalid reference batch")
     with transaction() as s:
         for key, name, account in VENDORS:
-            s.merge(Vendor(id=key, name=name, beneficiary=account))
+            if s.get(Vendor, key) is None:
+                s.add(Vendor(id=key, name=name, beneficiary=account))
         s.flush()
         for r in rows:
-            s.merge(
-                Order(
-                    id=r["po"], vendor=r["vendor"], amount=r["amount"], currency="INR"
-                )
-            )
-        s.flush()
-        for r in rows:
-            s.merge(
-                Receipt(
-                    id=r["receipt"], po=r["po"], accepted=r["kind"] != "missing-receipt"
-                )
-            )
-            if r["kind"] == "duplicate":
-                s.merge(
-                    Historical(
-                        id="H-" + r["number"], vendor=r["vendor"], number=r["number"]
+            if s.get(Order, r["po"]) is None:
+                s.add(
+                    Order(
+                        id=r["po"],
+                        vendor=r["vendor"],
+                        amount=r["amount"],
+                        currency="INR",
                     )
                 )
+        s.flush()
+        for r in rows:
+            if (
+                r["kind"] != "missing-receipt"
+                and s.scalar(select(Receipt.id).where(Receipt.po == r["po"])) is None
+            ):
+                s.add(Receipt(id=r["receipt"], po=r["po"], accepted=True))
+            history_id = "H-" + r["number"]
+            if r["kind"] == "duplicate" and s.get(Historical, history_id) is None:
+                s.add(Historical(id=history_id, vendor=r["vendor"], number=r["number"]))

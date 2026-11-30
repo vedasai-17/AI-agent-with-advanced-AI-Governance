@@ -5,7 +5,69 @@ from sqlalchemy.orm import Session
 
 from . import documents, models, storage
 from .db import Invoice, engine, event, transaction
-from .policy import VERSION, assess, route
+from .policy import (
+    VERSION,
+    assess,
+    policy_version,
+    reconciliation_mode,
+    risk_band,
+    route,
+    routing_reasons,
+)
+
+
+def record_reconciliation(session, row, actor):
+    # The caller holds the financial transaction lock. A duplicate lookup
+    # and transition to (or out of) the payable queue occur together.
+    row.findings = assess(session, row)
+    row.status = route(row, row.findings)
+    row.summary = ""
+    row.models = {key: value for key, value in row.models.items() if key != "risk"}
+    event(
+        session,
+        row.id,
+        actor,
+        "reconciled",
+        revision=row.revision,
+        status=row.status,
+        policy=policy_version(),
+        risk_band=risk_band(row, row.findings),
+        reason_codes=routing_reasons(row),
+        checks=row.findings,
+    )
+    return row.status, row.findings
+
+
+def summarize_reconciliation(run, revision, outcome, checks):
+    if outcome == "needs_fields":
+        return
+    try:
+        summary, model = models.explain(checks, run)
+    except Exception:
+        summary, model = "", None
+    with transaction() as session:
+        row = session.get(Invoice, run)
+        if row.revision != revision or row.status != outcome:
+            return
+        if model is None:
+            event(
+                session,
+                run,
+                "review_summary",
+                "review_summary_unavailable",
+                revision=revision,
+            )
+            return
+        row.summary = summary[:700]
+        row.models = {**row.models, "risk": model}
+        event(
+            session,
+            run,
+            "review_summary",
+            "review_summary_recorded",
+            revision=revision,
+            model=model,
+        )
 
 
 def provider_error(run, revision, stage, expected):
@@ -67,6 +129,15 @@ def process(run, revision):
                 model=extraction,
                 evidence=evidence,
             )
+
+    if reconciliation_mode():
+        with transaction() as session:
+            row = session.get(Invoice, run)
+            if row.revision != revision or row.status != "extracted":
+                return
+            outcome, checks = record_reconciliation(session, row, "reconciler")
+        summarize_reconciliation(run, revision, outcome, checks)
+        return
 
     with Session(engine) as session:
         row = session.get(Invoice, run)

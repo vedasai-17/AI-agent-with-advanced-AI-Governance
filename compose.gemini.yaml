@@ -1,0 +1,11 @@
+services:
+  api:
+    environment:
+      HOSTED_MODEL_PROVIDER: gemini
+  litellm:
+    volumes: [./infra/litellm-gemini.yaml:/etc/litellm.yaml:ro]
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?Paste your Gemini API key into .env}
+      GEMINI_MODEL: gemini/${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      OPENAI_API_KEY: ""
+      GROQ_API_KEY: ""

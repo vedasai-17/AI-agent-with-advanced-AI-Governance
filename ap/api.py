@@ -14,7 +14,16 @@ from . import auth, db, fixtures, storage
 from .db import Control, Event, Invoice, Posting, engine, event, transaction
 from .documents import LABELS, LIMIT_BYTES, normalize
 from .ledger import submit
-from .policy import Actor, VERSION, allowed, assess, risk_band, route, routing_reasons
+from .policy import (
+    Actor,
+    allowed,
+    assess,
+    policy_version,
+    reconciliation_mode,
+    risk_band,
+    route,
+    routing_reasons,
+)
 
 log = logging.getLogger(__name__)
 BACKLOG = Gauge("custodian_invoices", "Invoice counts by current state", ["status"])
@@ -23,7 +32,7 @@ UNARCHIVED = Gauge("custodian_unarchived_events", "Audit events waiting to be ar
 
 def invoice_mode():
     mode = os.getenv("INVOICE_MODE")
-    return mode if mode in ("extraction", "assisted") else "manual"
+    return mode if mode in ("extraction", "reconciliation", "assisted") else "manual"
 
 
 def advance(run, revision):
@@ -35,7 +44,7 @@ def advance(run, revision):
         return
     with Session(engine) as s:
         status = s.get(Invoice, run).status
-    if mode == "extraction" and status in ("received", "extracted"):
+    if mode in ("extraction", "reconciliation") and status in ("received", "extracted"):
         from .intake import process
 
         process(run, revision)
@@ -115,7 +124,9 @@ class Freeze(BaseModel):
 def authorize(actor, action, run="system", **ctx):
     if not allowed(actor, action, run, **ctx):
         with transaction() as s:
-            event(s, run, actor.id, "access_denied", tool=action, policy=VERSION)
+            event(
+                s, run, actor.id, "access_denied", tool=action, policy=policy_version()
+            )
         raise HTTPException(403, "Action denied by finance policy")
 
 
@@ -158,7 +169,7 @@ def public(inv):
         risk_band=risk_band(inv, inv.findings),
         routing_reasons=routing_reasons(inv),
         approved_by=inv.approved_by,
-        policy=VERSION,
+        policy=policy_version(),
     )
 
 
@@ -303,6 +314,7 @@ def original(run: str, actor: Actor = Depends(auth.identity)):
 def edit(run: str, body: Correction, actor: Actor = Depends(auth.identity)):
     authorize(actor, "edit", run)
     manual = invoice_mode() != "assisted"
+    reconcile = reconciliation_mode()
     with transaction() as s:
         inv = invoice(s, run)
         check_revision(inv, body.revision)
@@ -322,7 +334,7 @@ def edit(run: str, body: Correction, actor: Actor = Depends(auth.identity)):
             if value is None:
                 raise HTTPException(422, "Invalid field: " + key)
             if (
-                not manual
+                (not manual or reconcile)
                 and key in ("account", "vendor", "po", "number")
                 and fields.get(key)
                 and fields[key] != value
@@ -353,7 +365,11 @@ def edit(run: str, body: Correction, actor: Actor = Depends(auth.identity)):
             fields=sorted(body.fields),
         )
         rev = inv.revision
-        if manual:
+        if reconcile:
+            from .intake import record_reconciliation
+
+            outcome, checks = record_reconciliation(s, inv, actor.id)
+        elif manual:
             inv.findings = assess(s, inv)
             inv.status = route(inv, inv.findings)
             inv.summary = ""
@@ -364,10 +380,14 @@ def edit(run: str, body: Correction, actor: Actor = Depends(auth.identity)):
                 "submitted_for_review" if inv.status == "review" else "entry_checked",
                 revision=rev,
                 status=inv.status,
-                policy=VERSION,
+                policy=policy_version(),
                 checks=inv.findings,
             )
-    if not manual:
+    if reconcile:
+        from .intake import summarize_reconciliation
+
+        summarize_reconciliation(run, rev, outcome, checks)
+    elif not manual:
         advance(run, rev)
     return detail(run)
 
@@ -398,7 +418,7 @@ def review(run: str, body: Decision, actor: Actor = Depends(auth.identity)):
                 actor.id,
                 "approved" if body.approve else "rejected",
                 revision=inv.revision,
-                policy=VERSION,
+                policy=policy_version(),
             )
         elif not (
             body.approve
@@ -418,6 +438,13 @@ def retry(run: str, body: Revision, actor: Actor = Depends(auth.identity)):
         check_revision(inv, body.revision)
         if inv.status == "provider_error":
             inv.status = "extracted" if inv.models.get("extraction") else "received"
+        elif (
+            reconciliation_mode()
+            and inv.status == "held"
+            and "PENDING_DUPLICATE" in routing_reasons(inv)
+        ):
+            inv.status = "extracted"
+            inv.approved_by, inv.approved_revision = None, None
         event(s, run, actor.id, "retry", revision=inv.revision)
     advance(run, body.revision)
     return detail(run)
@@ -433,7 +460,7 @@ def freeze(body: Freeze, actor: Actor = Depends(auth.identity)):
             "system",
             actor.id,
             "freeze" if body.frozen else "unfreeze",
-            policy=VERSION,
+            policy=policy_version(),
         )
     return {"frozen": body.frozen}
 

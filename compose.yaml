@@ -30,7 +30,7 @@ services:
       timeout: 3s
       retries: 60
   ocr:
-    profiles: [extraction, models]
+    profiles: [extraction, models, reconciliation]
     image: custodian-ocr:local
     build: {context: ., target: ocr}
     networks: [documents]

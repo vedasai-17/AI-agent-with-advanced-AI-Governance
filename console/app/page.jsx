@@ -180,7 +180,8 @@ export default function Home() {
       .includes(search.toLowerCase()),
   );
   const manual = me?.invoice_mode === "manual";
-  const advanced = me?.invoice_mode === "assisted";
+  const reconciliation = me?.invoice_mode === "reconciliation";
+  const showRisk = reconciliation || me?.invoice_mode === "assisted";
   if (!loaded)
     return (
       <main className="login">
@@ -245,7 +246,7 @@ export default function Home() {
         <div className="identity">
           <strong>{me.role}</strong>
           <small>
-            {manual ? "Manual entry" : me.hosted_models ? "Hosted extraction" : "Local extraction"}
+            {manual ? "Manual entry" : reconciliation ? "Reconciliation" : me.hosted_models ? "Hosted extraction" : "Local extraction"}
           </small>
           <button
             onClick={() =>
@@ -334,14 +335,19 @@ export default function Home() {
               </article>
               <article>
                 <h2>Decision</h2>
-                <p>{selected.summary || title(selected.status)}</p>
+                {reconciliation && selected.summary ? (
+                  <p><strong>{selected.models.risk?.provider === "local" ? "Checks summary" : "AI review summary"}</strong><br />{selected.summary}</p>
+                ) : <p>{selected.summary || title(selected.status)}</p>}
                 <small>Policy {selected.policy}</small>
-                {advanced && selected.risk_band && <p>Risk level · {selected.risk_band}</p>}
-                {advanced && selected.routing_reasons?.includes("APPROVAL_LIMIT") && (
+                {showRisk && selected.risk_band && <p>Risk level · {selected.risk_band}</p>}
+                {showRisk && selected.routing_reasons?.includes("APPROVAL_LIMIT") && (
                   <p>The total exceeds the ₹25,000 automatic posting limit.</p>
                 )}
-                {advanced && selected.routing_reasons?.includes("REVISED_EVIDENCE") && (
+                {showRisk && selected.routing_reasons?.includes("REVISED_EVIDENCE") && (
                   <p>Corrected evidence requires independent approval.</p>
+                )}
+                {reconciliation && selected.routing_reasons?.includes("INDEPENDENT_APPROVAL_REQUIRED") && (
+                  <p>Verified invoice awaits independent approval.</p>
                 )}
                 {selected.ledger && (
                   <p>
@@ -349,14 +355,25 @@ export default function Home() {
                   </p>
                 )}
                 <ul className="checks">
-                  {selected.findings.map((f) => (
-                    <li key={f.code}>
-                      <b className={f.passed ? "pass" : "fail"}>
-                        {f.passed ? "Pass" : "Flag"}
-                      </b>
-                      {f.detail}
-                    </li>
-                  ))}
+                  {(reconciliation
+                    ? [...selected.findings].sort((a, b) => Number(a.passed) - Number(b.passed))
+                    : selected.findings
+                  ).map((f) => {
+                    const reference = f.reference && !f.detail.includes(f.reference) ? f.reference : null;
+                    return (
+                      <li key={f.code}>
+                        <b className={f.passed ? "pass" : "fail"}>
+                          {f.passed ? "Pass" : "Flag"}
+                        </b>
+                        {f.detail}
+                        {reconciliation && (f.reason || reference) && (
+                          <small className="finding-reference">
+                            {[f.reason, reference].filter(Boolean).join(" · ")}
+                          </small>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
                 {me.role === "approver" && selected.status === "review" && (
                   <div className="actions">
@@ -376,7 +393,7 @@ export default function Home() {
                   </div>
                 )}
                 {me.role === "clerk" &&
-                  ["review", "queued", "needs_fields", "ready", ...(manual ? ["received", "held"] : [])].includes(selected.status) && (
+                  ["review", "queued", "needs_fields", "ready", ...((manual || reconciliation) ? ["received", "held"] : [])].includes(selected.status) && (
                     <button onClick={() => setEdit(!edit)}>
                       {manual && !selected.evidence.number ? "Enter invoice details" : "Correct fields"}
                     </button>

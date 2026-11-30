@@ -47,6 +47,7 @@ def main():
             LANGFUSE_PUBLIC_KEY="pk-lf-" + secrets.token_hex(16),
             OPENAI_API_KEY="",
             GROQ_API_KEY="",
+            GEMINI_API_KEY="",
         )
         path.write_text("".join(f"{k}={v}\n" for k, v in vals.items()))
     load_env()

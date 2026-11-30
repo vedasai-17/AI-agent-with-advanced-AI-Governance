@@ -20,8 +20,8 @@ services:
     command: [--config,/etc/litellm.yaml,--port,"4000"]
     environment:
       LITELLM_KEY: ${LITELLM_KEY}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:?Set an OpenAI API key}
-      GROQ_API_KEY: ${GROQ_API_KEY:?Set a Groq API key}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-openai/gpt-4o-mini}
       GROQ_MODEL: openai/${GROQ_MODEL:-openai/gpt-oss-20b}
     healthcheck:

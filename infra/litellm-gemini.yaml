@@ -1,0 +1,16 @@
+model_list:
+  - model_name: ap-extract
+    litellm_params:
+      model: os.environ/GEMINI_MODEL
+      api_key: os.environ/GEMINI_API_KEY
+  - model_name: ap-risk
+    litellm_params:
+      model: os.environ/GEMINI_MODEL
+      api_key: os.environ/GEMINI_API_KEY
+general_settings:
+  master_key: os.environ/LITELLM_KEY
+litellm_settings:
+  telemetry: false
+  set_verbose: false
+  turn_off_message_logging: true
+  request_timeout: 35

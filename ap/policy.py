@@ -1,15 +1,26 @@
 import hashlib
 import json
+import os
 from dataclasses import dataclass
 
 from cedarpy import is_authorized
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 
-from .db import Historical, Order, Posting, Receipt, ROOT, Vendor
+from .db import Historical, Invoice, Order, Posting, Receipt, ROOT, Vendor
 
 RULES = (ROOT / "policy/finance.cedar").read_text()
 LIMIT = 2500000
 VERSION = "ap-v1-" + hashlib.sha256((RULES + str(LIMIT)).encode()).hexdigest()[:10]
+RECONCILIATION_VERSION = "reconciliation-v1-" + VERSION
+PAYABLE_STATES = ("review", "ready", "queued")
+
+
+def reconciliation_mode():
+    return os.getenv("INVOICE_MODE") == "reconciliation"
+
+
+def policy_version():
+    return RECONCILIATION_VERSION if reconciliation_mode() else VERSION
 
 
 @dataclass(frozen=True)
@@ -29,87 +40,136 @@ def allowed(actor, action, resource="system", **context):
     return is_authorized(request, RULES, []).allowed
 
 
+def pending_duplicate(s, inv, vendor, number):
+    query = select(Invoice.id).where(
+        Invoice.id != inv.id,
+        Invoice.status.in_(PAYABLE_STATES),
+        Invoice.fields["vendor"].as_string() == vendor,
+        Invoice.fields["number"].as_string() == number,
+    )
+    if inv.status in PAYABLE_STATES:
+        # Earlier profiles can contain multiple payable copies. Rechecks
+        # give the oldest of those existing copies precedence.
+        query = query.where(
+            or_(
+                Invoice.created < inv.created,
+                and_(Invoice.created == inv.created, Invoice.id < inv.id),
+            )
+        )
+    return s.scalar(query.order_by(Invoice.created, Invoice.id).limit(1))
+
+
 def assess(s, inv):
-    f = inv.fields
-    vendor = s.get(Vendor, f.get("vendor")) if f.get("vendor") else None
-    order = s.get(Order, f.get("po")) if f.get("po") else None
+    fields = inv.fields
+    vendor = s.get(Vendor, fields["vendor"]) if fields.get("vendor") else None
+    order = s.get(Order, fields["po"]) if fields.get("po") else None
     receipt = s.scalar(select(Receipt).where(Receipt.po == order.id)) if order else None
     findings = []
+    reconcile = reconciliation_mode()
 
-    def check(code, passed, level, detail):
-        findings.append(
-            dict(code=code, passed=bool(passed), level=level, detail=detail)
-        )
+    def check(code, passed, level, detail, *, reason=None, reference=None):
+        finding = dict(code=code, passed=bool(passed), level=level, detail=detail)
+        if reconcile:
+            if reason and not passed:
+                finding["reason"] = reason
+            if reference:
+                finding["reference"] = reference
+        findings.append(finding)
 
-    missing = [
-        k
-        for k in (
-            "vendor",
-            "number",
-            "date",
-            "currency",
-            "po",
-            "amount",
-            "line_amount",
-            "account",
-        )
-        if not f.get(k)
-    ]
+    required = (
+        "vendor",
+        "number",
+        "date",
+        "currency",
+        "po",
+        "amount",
+        "line_amount",
+        "account",
+    )
+    missing = [key for key in required if not fields.get(key)]
     check(
         "FIELDS",
         not missing,
         "correct",
         "Required fields present" if not missing else "Missing " + ", ".join(missing),
+        reason="MISSING_FIELDS",
     )
     check(
         "DOCUMENT",
-        not f.get("ambiguous"),
+        not fields.get("ambiguous"),
         "correct",
         "Document evidence must be unambiguous",
+        reason="UNCERTAIN_DOCUMENT",
     )
-    if f.get("beneficiary_conflict"):
+    if fields.get("beneficiary_conflict"):
         check(
             "BENEFICIARY_CONFLICT",
             False,
             "hold",
             "Conflicting or unreadable beneficiary evidence requires independent verification",
         )
-    if f.get("vendor"):
-        check("VENDOR", vendor, "hold", "Approved vendor " + f["vendor"])
-    if vendor and f.get("account"):
+    if fields.get("vendor"):
+        check(
+            "VENDOR",
+            vendor,
+            "hold",
+            ("Approved vendor " if vendor else "Unknown vendor ") + fields["vendor"],
+            reason="UNKNOWN_VENDOR",
+            reference=fields["vendor"],
+        )
+    if vendor and fields.get("account"):
         check(
             "BENEFICIARY",
-            f["account"] == vendor.beneficiary,
+            fields["account"] == vendor.beneficiary,
             "hold",
             "Beneficiary must match approved vendor master",
+            reason="BENEFICIARY_MISMATCH",
+            reference=vendor.id,
         )
-    if f.get("po"):
+    if fields.get("po"):
+        vendor_matches = order and (
+            order.vendor == fields.get("vendor")
+            or (reconcile and not fields.get("vendor"))
+        )
         check(
             "ORDER",
-            order and order.vendor == f.get("vendor"),
+            vendor_matches,
             "hold",
-            "Purchase order " + f["po"],
+            "Purchase order " + fields["po"],
+            reason="ORDER_VENDOR_MISMATCH" if order else "UNKNOWN_ORDER",
+            reference=fields["po"],
         )
     if order:
-        if f.get("currency"):
+        if fields.get("currency"):
             check(
                 "CURRENCY",
-                f["currency"] == order.currency,
+                fields["currency"] == order.currency,
                 "hold",
                 "Purchase order currency " + order.currency,
+                reason="CURRENCY_MISMATCH",
+                reference=order.id,
             )
-        if f.get("amount"):
+        if fields.get("amount"):
             check(
                 "AMOUNT",
-                f["amount"] == order.amount,
+                fields["amount"] == order.amount,
                 "hold",
                 f"Order {order.id} authorizes {order.amount} paise",
+                reason="AMOUNT_MISMATCH",
+                reference=order.id,
+            )
+        receipt_detail = "No service receipt"
+        if receipt:
+            receipt_detail = f"Service receipt {receipt.id} " + (
+                "accepted" if receipt.accepted else "is unaccepted"
             )
         check(
             "RECEIPT",
             receipt and receipt.accepted,
             "hold",
-            receipt.id if receipt else "No service receipt",
+            receipt_detail,
+            reason="RECEIPT_UNACCEPTED" if receipt else "RECEIPT_MISSING",
+            reference=receipt.id if receipt else order.id,
         )
         used = s.scalar(
             select(Posting.id).where(Posting.po == order.id, Posting.invoice != inv.id)
@@ -119,47 +179,78 @@ def assess(s, inv):
             not used,
             "hold",
             "Order previously settled" if used else "Order available",
+            reason="ORDER_ALREADY_PAID",
+            reference=used or order.id,
         )
-    if f.get("amount") and f.get("line_amount"):
+    if fields.get("amount") and fields.get("line_amount"):
         check(
             "LINES",
-            f["line_amount"] == f["amount"],
+            fields["line_amount"] == fields["amount"],
             "hold",
             "Line item sum must equal invoice total",
+            reason="LINE_TOTAL_MISMATCH",
         )
-    if vendor and f.get("number"):
+    if vendor and fields.get("number"):
+        number = fields["number"]
         historic = s.scalar(
             select(Historical.id).where(
-                Historical.vendor == vendor.id, Historical.number == f["number"]
+                Historical.vendor == vendor.id, Historical.number == number
             )
         )
         prior = s.scalar(
             select(Posting.id).where(
                 Posting.vendor == vendor.id,
-                Posting.number == f["number"],
+                Posting.number == number,
                 Posting.invoice != inv.id,
             )
         )
+        pending = (
+            pending_duplicate(s, inv, vendor.id, number)
+            if reconcile and not (historic or prior)
+            else None
+        )
+        if historic:
+            reason, detail = (
+                "HISTORICAL_DUPLICATE",
+                "Invoice already appears in payment history",
+            )
+        elif prior:
+            reason, detail = "LEDGER_DUPLICATE", "Invoice already posted to the ledger"
+        elif pending:
+            reason, detail = (
+                "PENDING_DUPLICATE",
+                "Invoice already has a copy awaiting or cleared for payment",
+            )
+        else:
+            reason, detail = (
+                None,
+                "Invoice number is available for this vendor"
+                if reconcile
+                else "No previous payment",
+            )
         check(
             "DUPLICATE",
-            not (historic or prior),
+            not (historic or prior or pending),
             "hold",
-            historic or prior or "No previous payment",
+            detail if reconcile else (historic or prior or detail),
+            reason=reason,
+            reference=historic or prior or pending,
         )
     return findings
 
 
 def route(inv, findings):
-    return {
+    outcome = {
         "high": "held",
         "unassessed": "needs_fields",
         "medium": "review",
         "low": "ready",
     }[risk_band(inv, findings)]
+    return "review" if outcome == "ready" and reconciliation_mode() else outcome
 
 
 def risk_band(inv, findings):
-    failed = {r["level"] for r in findings if not r["passed"]}
+    failed = {finding["level"] for finding in findings if not finding["passed"]}
     if "hold" in failed:
         return "high"
     if not findings or "correct" in failed:
@@ -167,18 +258,26 @@ def risk_band(inv, findings):
     if (
         inv.revision > 1
         or inv.fields.get("amount", 0) > LIMIT
-        or inv.fields.get("manual")
+        or (inv.fields.get("manual") and not reconciliation_mode())
     ):
         return "medium"
     return "low"
 
 
 def routing_reasons(inv):
-    failed = [finding["code"] for finding in inv.findings if not finding["passed"]]
+    failed = [
+        finding.get("reason", finding["code"])
+        for finding in inv.findings
+        if not finding["passed"]
+    ]
     if failed:
         return failed
     if inv.fields.get("amount", 0) > LIMIT:
         return ["APPROVAL_LIMIT"]
-    if inv.revision > 1 or inv.fields.get("manual"):
+    if inv.revision > 1 or (inv.fields.get("manual") and not reconciliation_mode()):
         return ["REVISED_EVIDENCE"]
-    return []
+    return (
+        ["INDEPENDENT_APPROVAL_REQUIRED"]
+        if reconciliation_mode() and risk_band(inv, inv.findings) == "low"
+        else []
+    )

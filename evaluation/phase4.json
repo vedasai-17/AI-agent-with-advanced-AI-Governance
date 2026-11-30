@@ -1,0 +1,17 @@
+{
+  "documents": 40,
+  "matching_route_risk_and_reason": 40,
+  "automatic_postings": 0,
+  "outcomes": {
+    "review": 12,
+    "held": 24,
+    "needs_fields": 4
+  },
+  "risk_bands": {
+    "low": 8,
+    "medium": 4,
+    "high": 24,
+    "unassessed": 4
+  },
+  "mismatches": []
+}

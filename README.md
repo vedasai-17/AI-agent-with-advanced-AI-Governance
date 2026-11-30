@@ -8,14 +8,15 @@ Custodian reads supplier invoices, shows the evidence behind each field, and rec
 
 ![Custodian invoice detail showing extracted fields, masked beneficiary evidence, and an independent approval status](docs/images/phase3-invoice.png)
 
-Phase 2 supports manual entry. Phase 3 adds local invoice extraction and an optional hosted model gateway. Follow the [architecture and implementation plan](plan.md) for the full eight-phase design and governance roadmap.
+Phase 2 supports manual entry. Phase 3 adds invoice extraction and a hosted model option. Phase 4 adds reconciliation, risk bands, and evidence-backed reason codes. Follow the [architecture and implementation plan](plan.md) for the eight-phase design and governance roadmap.
 
 ## Features
 
 - Upload PDF, PNG, or JPEG invoices and retrieve the original document.
 - Extract invoice identifiers, dates, currency, and amounts from embedded PDF text or Tesseract OCR. Inspect the source page for each field.
-- Mask beneficiary evidence and send only validated fields through Presidio and LiteLLM. OpenAI confirms structured extraction, and Groq summarizes verified checks.
+- Mask beneficiary evidence and send only validated fields through Presidio and LiteLLM. Use OpenAI for extraction and Groq for summaries, or use Gemini for both stages.
 - Route missing or ambiguous amounts to correction. Send complete eligible invoices to an independent approver.
+- Match vendor and beneficiary details, purchase orders, service receipts, totals, and prior payments. Hold a rescan when its invoice number already has an active review or payment for the same vendor.
 - Review or reject invoices. Trace one simulated ledger posting back to its approval, evidence, and audit events.
 
 ## Tech stack
@@ -25,7 +26,7 @@ Phase 2 supports manual entry. Phase 3 adds local invoice extraction and an opti
 | Console and API | Next.js, React, Python, FastAPI, Pydantic |
 | Storage and ledger | PostgreSQL, SQLAlchemy, MinIO, boto3 |
 | Invoice extraction | pypdf, Poppler, Tesseract, Pillow |
-| Hosted model integration | Presidio, LiteLLM, OpenAI GPT-4o mini, Groq GPT-OSS 20B |
+| Hosted model integration | Presidio, LiteLLM, OpenAI GPT-4o mini and Groq GPT-OSS 20B, or Gemini 3.1 Flash-Lite |
 | Local deployment and testing | Docker Compose, unittest, FastAPI TestClient |
 
 The design also includes LangGraph, Keycloak, SPIRE, Infisical, Cedar, Dogwood, Great Expectations, OpenMetadata, MLflow, DeepEval, Langfuse, Prometheus, and Grafana. Their planned roles and acceptance checks are in [plan.md](plan.md).
@@ -54,6 +55,26 @@ docker compose -p custodian-phase3 -f compose.yaml -f compose.extraction.yaml --
 
 Open [the local console](http://127.0.0.1:3103). The [API reference](http://127.0.0.1:8103/docs) is available after startup. This profile runs PDF parsing and Tesseract locally.
 
+### Run Phase 4 reconciliation
+
+```powershell
+$env:API_PORT = "8104"
+$env:CONSOLE_PORT = "3104"
+docker compose -p custodian-phase4 -f compose.yaml -f compose.reconciliation.yaml --profile reconciliation up -d --build --wait
+```
+
+Open [the Phase 4 console](http://127.0.0.1:3104). Upload the [clean invoice PDF](examples/demo/01-clean.pdf) and then [its rescan](examples/demo/04-duplicate.png). The original remains in the approval queue. The rescan shows `PENDING_DUPLICATE` and a reference to the first record. The source files have different hashes.
+
+![Phase 4 held invoice with a high risk rating and a pending duplicate reason](docs/images/phase4-reconciliation.png)
+
+Upload the [beneficiary-mismatch invoice](examples/demo/03-changed-beneficiary.pdf) to see the trusted vendor check hold it. Risk and routing come from the verified checks. A summary failure leaves those decisions available for review.
+
+To use Gemini with Phase 4, save `GEMINI_API_KEY` and merge the reconciliation overlay last.
+
+```powershell
+docker compose -p custodian-phase4 -f compose.yaml -f compose.models.yaml -f compose.gemini.yaml -f compose.reconciliation.yaml --profile models --profile reconciliation up -d --build --wait
+```
+
 ### Enable OpenAI and Groq
 
 Set `OPENAI_API_KEY` and `GROQ_API_KEY` in `.env`. To change models, use a LiteLLM OpenAI model name such as `openai/gpt-4o-mini` in `OPENAI_MODEL` and a Groq model ID such as `openai/gpt-oss-20b` in `GROQ_MODEL`. LiteLLM uses Groq's OpenAI-compatible API for review summaries. [OpenAI model reference](https://developers.openai.com/api/docs/models/gpt-4o-mini) · [Groq API reference](https://console.groq.com/docs/api-reference)
@@ -66,6 +87,17 @@ docker compose -p custodian-phase3 -f compose.yaml -f compose.models.yaml --prof
 ```
 
 The hosted smoke test makes a request to each configured provider using synthetic input.
+
+### Use one Gemini key
+
+Save your key as `GEMINI_API_KEY` in the local `.env`. The Gemini overlay runs both extraction and review summaries through LiteLLM. It defaults to Gemini 3.1 Flash-Lite. To change it, set `GEMINI_MODEL` to a Gemini API model ID. [LiteLLM Gemini integration](https://docs.litellm.ai/docs/providers/gemini)
+
+```powershell
+$env:API_PORT = "8103"
+$env:CONSOLE_PORT = "3103"
+docker compose -p custodian-phase3 -f compose.yaml -f compose.models.yaml -f compose.gemini.yaml --profile models up -d --build --wait
+docker compose -p custodian-phase3 -f compose.yaml -f compose.models.yaml -f compose.gemini.yaml --profile models exec api python -m tooling.model_smoke
+```
 
 ### Run the Phase 2 manual workflow
 
@@ -101,11 +133,14 @@ The OCR benchmark used 40 held-out synthetic documents, including 15 scans and f
 
 These measurements describe local extraction on the synthetic set. Hosted model quality requires a separate live test and credentials. The test suite covers unreadable totals, masked evidence, malformed model responses, provider retry, independent approval, and duplicate posting prevention. [Machine-readable results](evaluation/phase3.json)
 
-Run the Phase 2 and Phase 3 acceptance checks locally. Scan tests need Tesseract and Poppler on PATH. On Windows, `tesserocr` with English `eng.traineddata` in `.local` also supports scan tests.
+Phase 4 matched the expected route, risk band, and reason code for all 40 held-out invoices. It sent 12 to independent approval, held 24, and sent 4 for correction. None posted automatically. [Reconciliation benchmark](evaluation/phase4.json)
+
+Run the Phase 2–4 acceptance checks locally. Scan tests need Tesseract and Poppler on PATH. On Windows, `tesserocr` with English `eng.traineddata` in `.local` also supports scan tests.
 
 ```powershell
-.\.venv\Scripts\python -m unittest tests.test_phase2 tests.test_phase3 -v
+.\.venv\Scripts\python -m unittest tests.test_phase2 tests.test_phase3 tests.test_phase4 -v
 .\.venv\Scripts\python -m tooling.evaluate_extraction
+.\.venv\Scripts\python -m tooling.evaluate_reconciliation
 ```
 
 ## Dataset and models
@@ -132,8 +167,8 @@ plan.md     Architecture, interfaces, governance and phase acceptance
 
 ## Future work
 
-- Phase 4 expands reconciliation, risk bands and reason codes. It is the next approval checkpoint.
-- Later phases exercise persisted multi-agent orchestration, workload identity, data lineage, prompt promotion, and audit reconstruction.
+- Phase 5 adds persisted agent orchestration and approval interrupts. It is the next approval checkpoint.
+- Later phases exercise workload identity, data lineage, prompt promotion, and audit reconstruction.
 - Broaden the benchmark to cover more supplier layouts, OCR quality levels, taxes, and invoice totals.
 
 ## Contributing
