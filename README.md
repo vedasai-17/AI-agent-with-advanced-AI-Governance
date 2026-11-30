@@ -2,13 +2,17 @@
 
 Custodian reads supplier invoices, shows the evidence behind each field, and records one simulated payment after independent approval.
 
+The console accepts PDFs and scans. The backend extracts their fields, checks them against vendor and purchase records, and sends eligible invoices to the approval queue. A payment reference links each posting to its approval, checks, and original document.
+
+[Project guide](project_info.txt) · [Interview explanation](Interview_Project_Explanation.txt) · [Architecture and roadmap](plan.md)
+
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB) ![Next.js](https://img.shields.io/badge/Next.js-16-171717) ![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED)
 
 ## Demo
 
 ![Custodian invoice detail showing extracted fields, masked beneficiary evidence, and an independent approval status](docs/images/phase3-invoice.png)
 
-Phase 2 supports manual entry. Phase 3 adds invoice extraction and a hosted model option. Phase 4 adds reconciliation, risk bands, and evidence-backed reason codes. Follow the [architecture and implementation plan](plan.md) for the eight-phase design and governance roadmap.
+Phase 2 supports manual entry. Phase 3 adds invoice extraction and a hosted model option. Phase 4 adds reconciliation, risk bands, and evidence-backed reason codes. Phase 5 adds LangGraph orchestration with saved approval checkpoints. Follow the [architecture and implementation plan](plan.md) for the eight-phase design and governance roadmap.
 
 ## Features
 
@@ -18,6 +22,7 @@ Phase 2 supports manual entry. Phase 3 adds invoice extraction and a hosted mode
 - Route missing or ambiguous amounts to correction. Send complete eligible invoices to an independent approver.
 - Match vendor and beneficiary details, purchase orders, service receipts, totals, and prior payments. Hold a rescan when its invoice number already has an active review or payment for the same vendor.
 - Review or reject invoices. Trace one simulated ledger posting back to its approval, evidence, and audit events.
+- Resume a saved approval after restarting the API. Graph retries and concurrent approvals return one payment reference.
 
 ## Tech stack
 
@@ -31,7 +36,7 @@ Phase 2 supports manual entry. Phase 3 adds invoice extraction and a hosted mode
 
 The design also includes LangGraph, Keycloak, SPIRE, Infisical, Cedar, Dogwood, Great Expectations, OpenMetadata, MLflow, DeepEval, Langfuse, Prometheus, and Grafana. Their planned roles and acceptance checks are in [plan.md](plan.md).
 
-## Installation
+## Run locally
 
 Install Git, Python 3.13, and Docker Desktop with the Linux engine. Use PowerShell from the repository directory. The first build compiles the pinned MinIO release and may take several minutes.
 
@@ -44,6 +49,8 @@ py -3.13 -m venv .venv
 ```
 
 Bootstrap generates local credentials in the ignored `.env`. The clerk, approver, auditor, and operator passwords are the corresponding `DEMO_*` values.
+
+For the current demo, start [Phase 5 persistent workflows](#run-phase-5-persistent-workflows) after setup.
 
 ### Run Phase 3 with local extraction
 
@@ -75,7 +82,23 @@ To use Gemini with Phase 4, save `GEMINI_API_KEY` and merge the reconciliation o
 docker compose -p custodian-phase4 -f compose.yaml -f compose.models.yaml -f compose.gemini.yaml -f compose.reconciliation.yaml --profile models --profile reconciliation up -d --build --wait
 ```
 
-### Enable OpenAI and Groq
+### Run Phase 5 persistent workflows
+
+```powershell
+$env:API_PORT = "8105"
+$env:CONSOLE_PORT = "3105"
+docker compose -p custodian-phase5 -f compose.yaml -f compose.orchestration.yaml --profile orchestration up -d --build --wait
+```
+
+Open [the Phase 5 console](http://127.0.0.1:3105). Upload a valid invoice and confirm the saved approval message in the detail view. Restart the API with the same Compose files and project name, then approve or reject the invoice. The graph resumes the saved review step. Each revision has its own workflow thread.
+
+For Gemini, add `-f compose.models.yaml -f compose.gemini.yaml` before `-f compose.orchestration.yaml` and include `--profile models`. Keep the orchestration overlay last.
+
+Run `python -m tooling.verify_orchestration` against the local Phase 5 stack to exercise two real API restarts, simultaneous approval requests, one posting, and a rejection without payment.
+
+![Phase 5 invoice awaiting a saved independent approval](docs/images/phase5-workflow.png)
+
+### Configure OpenAI and Groq
 
 Set `OPENAI_API_KEY` and `GROQ_API_KEY` in `.env`. To change models, use a LiteLLM OpenAI model name such as `openai/gpt-4o-mini` in `OPENAI_MODEL` and a Groq model ID such as `openai/gpt-oss-20b` in `GROQ_MODEL`. LiteLLM uses Groq's OpenAI-compatible API for review summaries. [OpenAI model reference](https://developers.openai.com/api/docs/models/gpt-4o-mini) · [Groq API reference](https://console.groq.com/docs/api-reference)
 
@@ -118,6 +141,20 @@ Open [the manual console](http://127.0.0.1:3102). Phase 2 uses separate volumes.
 
 Stop the project with the same Compose files, project name, and profile flags used to start it. Replace `up -d --build --wait` with `stop` to preserve the local volumes.
 
+### API reference
+
+The Phase 4 FastAPI documentation is available at [localhost port 8104](http://127.0.0.1:8104/docs).
+
+| Endpoint | What it accepts or returns |
+| --- | --- |
+| `POST /session` | Username and password. Sets the local session cookie. |
+| `POST /invoices` | One PDF, PNG, or JPEG as a multipart `file` up to 8 MiB. Returns the invoice ID, evidence, and current status. |
+| `PATCH /invoices/{id}` | The current revision and corrected fields. |
+| `POST /invoices/{id}/review` | The current revision and an `approve` boolean. |
+| `GET /audit?reference=PAY-…` | The invoice, checks, approval, and posting history for that payment reference. |
+
+Authenticated writes use the session cookie and the `X-Custodian-Request: console` header. The console supplies both.
+
 ## Results and verification
 
 ![Critical field accuracy improved from 25 of 36 with PDF text alone to 36 of 36 with PDF text plus Tesseract](docs/images/phase3-benchmark.png)
@@ -135,10 +172,12 @@ These measurements describe local extraction on the synthetic set. Hosted model 
 
 Phase 4 matched the expected route, risk band, and reason code for all 40 held-out invoices. It sent 12 to independent approval, held 24, and sent 4 for correction. None posted automatically. [Reconciliation benchmark](evaluation/phase4.json)
 
-Run the Phase 2–4 acceptance checks locally. Scan tests need Tesseract and Poppler on PATH. On Windows, `tesserocr` with English `eng.traineddata` in `.local` also supports scan tests.
+The Phase 5 regression run passed 36 tests across document intake, reconciliation, gateway contracts, and persistent approvals. The local PostgreSQL acceptance check resumed approvals across two API process restarts, returned one payment for concurrent approvals, and completed a rejection with no posting. The replay test also covers a lost response after the ledger committed.
+
+Run the Phase 2–5 acceptance checks locally. Scan tests need Tesseract and Poppler on PATH. On Windows, `tesserocr` with English `eng.traineddata` in `.local` also supports scan tests.
 
 ```powershell
-.\.venv\Scripts\python -m unittest tests.test_phase2 tests.test_phase3 tests.test_phase4 -v
+.\.venv\Scripts\python -m unittest tests.test_phase2 tests.test_phase3 tests.test_phase4 tests.test_phase5 tests.test_gateways -v
 .\.venv\Scripts\python -m tooling.evaluate_extraction
 .\.venv\Scripts\python -m tooling.evaluate_reconciliation
 ```
@@ -163,11 +202,13 @@ prompts/    Extraction and reviewer summary prompts
 tests/      Workflow and gateway contract tests
 tooling/    Bootstrap, fixture generators, smoke checks and evaluation
 plan.md     Architecture, interfaces, governance and phase acceptance
+project_info.txt  Technologies, file map, configuration and execution flows
+Interview_Project_Explanation.txt  Spoken walkthrough and interview questions
 ```
 
 ## Future work
 
-- Phase 5 adds persisted agent orchestration and approval interrupts. It is the next approval checkpoint.
+- Phase 6 adds identity, policy, and runtime governance acceptance checks. It is the next approval checkpoint.
 - Later phases exercise workload identity, data lineage, prompt promotion, and audit reconstruction.
 - Broaden the benchmark to cover more supplier layouts, OCR quality levels, taxes, and invoice totals.
 

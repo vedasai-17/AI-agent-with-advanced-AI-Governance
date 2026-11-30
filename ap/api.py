@@ -32,15 +32,24 @@ UNARCHIVED = Gauge("custodian_unarchived_events", "Audit events waiting to be ar
 
 def invoice_mode():
     mode = os.getenv("INVOICE_MODE")
-    return mode if mode in ("extraction", "reconciliation", "assisted") else "manual"
+    return (
+        mode
+        if mode in ("extraction", "reconciliation", "orchestration", "assisted")
+        else "manual"
+    )
 
 
 def advance(run, revision):
     mode = invoice_mode()
-    if mode == "assisted":
+    if mode in ("assisted", "orchestration"):
         from .workflow import drive
 
-        drive(run, revision)
+        try:
+            drive(run, revision)
+        except httpx.HTTPError as exc:
+            raise HTTPException(
+                503, "Workflow paused after a service error. Retry this invoice."
+            ) from exc
         return
     with Session(engine) as s:
         status = s.get(Invoice, run).status
@@ -84,7 +93,7 @@ async def lifespan(app):
         db.init()
         fixtures.seed()
     storage.setup()
-    if invoice_mode() == "assisted":
+    if invoice_mode() in ("assisted", "orchestration"):
         from .workflow import init_checkpoints
 
         init_checkpoints()
@@ -180,11 +189,16 @@ def detail(run):
         events = s.scalars(
             select(Event).where(Event.run == run).order_by(Event.id)
         ).all()
-        return {
+        result = {
             **public(inv),
             "ledger": payment.id if payment else None,
             "events": [show_event(e) for e in events],
         }
+    if invoice_mode() == "orchestration":
+        from .workflow import progress
+
+        result["workflow"] = progress(run, result["revision"])
+    return result
 
 
 @app.get("/health")
@@ -313,7 +327,7 @@ def original(run: str, actor: Actor = Depends(auth.identity)):
 @app.patch("/invoices/{run}")
 def edit(run: str, body: Correction, actor: Actor = Depends(auth.identity)):
     authorize(actor, "edit", run)
-    manual = invoice_mode() != "assisted"
+    manual = invoice_mode() not in ("assisted", "orchestration")
     reconcile = reconciliation_mode()
     with transaction() as s:
         inv = invoice(s, run)
@@ -365,7 +379,7 @@ def edit(run: str, body: Correction, actor: Actor = Depends(auth.identity)):
             fields=sorted(body.fields),
         )
         rev = inv.revision
-        if reconcile:
+        if reconcile and manual:
             from .intake import record_reconciliation
 
             outcome, checks = record_reconciliation(s, inv, actor.id)
@@ -383,7 +397,7 @@ def edit(run: str, body: Correction, actor: Actor = Depends(auth.identity)):
                 policy=policy_version(),
                 checks=inv.findings,
             )
-    if reconcile:
+    if reconcile and manual:
         from .intake import summarize_reconciliation
 
         summarize_reconciliation(run, rev, outcome, checks)

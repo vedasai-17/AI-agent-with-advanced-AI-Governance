@@ -10,12 +10,12 @@ Custodian is a learning project for a bank's accounts payable team. It records t
 | 2. Manual accounts payable | Run the Next.js console, FastAPI services, PostgreSQL and MinIO. A clerk uploads and types in the details. A separate approver authorizes a single simulated posting. Repeated approvals and retries keep the same payment reference. |
 | 3. Document extraction and model gateway | Read text PDFs locally with pypdf. Use Tesseract on scans, retain masked page evidence, and route incomplete extraction for correction. LiteLLM connects to OpenAI for extraction and Groq for the reviewer summary, with Gemini available for both stages using one key. Validate the hosted output against local evidence and retain the independent approval step. |
 | 4. Matching and risk assessment | Reconcile invoices against vendor records, purchase orders, service receipts, totals, pending copies and prior payments. Persist the risk band, specific reason codes and source references before asking a model for a review summary. Keep independent approval in force. |
-| 5. Agent orchestration | Connect extraction, verification, risk, routing and posting through LangGraph. Persist workflow checkpoints in PostgreSQL and verify interruption, restart and independent resume. |
+| 5. Agent orchestration | LangGraph connects extraction, verification, summary, independent review and posting. PostgreSQL checkpoints preserve the paused review. The API resumes the same thread after an authorized decision, and ledger retries return one posting. |
 | 6. Identity, policy and runtime governance | Enforce Keycloak human identity, SPIRE workload credentials, Infisical secrets, Cedar authorization and the revision-bound approval rule. Replay the temporal example with Dogwood. Verify restricted tools, denial paths and payment freeze. |
 | 7. Data and model lifecycle | Validate reference batches with Great Expectations and publish catalog metadata and lineage to OpenMetadata. Register candidate prompts in MLflow and use DeepEval and exact checks to gate promotion. |
 | 8. Operations and demonstration | Link ledger events, policy decisions, model traces and run IDs. Observe failures in Grafana and Langfuse. Reconstruct one posting from the ledger reference and demonstrate recovery while preserving exactly one posting. |
 
-Phases 5–8 describe the target architecture. The repository contains scaffolding for those phases, and each phase needs its own approval and acceptance check before it becomes an active demo milestone.
+Phases 6–8 describe the target architecture. The repository contains scaffolding for those phases, and each phase needs its own approval and acceptance check before it becomes an active demo milestone.
 
 ## Business workflow
 
@@ -103,7 +103,15 @@ Phase 4 detects an active copy using the vendor and invoice number before any pa
 
 The summary model receives only the approved set of check outcomes and reason codes. The workflow records its output separately from the reconciliation decision. A model summary failure creates an audit event and the recorded hold or review status remains in force.
 
-### Six governance layers
+### Phase 5 workflow persistence
+
+The orchestration profile runs extraction, verification, the optional summary, independent review, and posting as LangGraph nodes. Verification uses the Phase 4 checks. A review interrupt saves a checkpoint under `invoice_id:revision`. The API records the authorized human decision in PostgreSQL and resumes that thread. Rejection ends the graph. Posting invokes the internal ledger endpoint.
+
+The PostgreSQL saver creates its schema at API startup. Per-invoice advisory locks serialize graph invocations across processes. Financial writes continue to use the ledger transaction lock. Graph state contains the invoice ID, revision, and status. Invoice evidence and approvals stay in the business records. The detail response exposes the workflow thread, pending steps, and whether approval is waiting.
+
+A crash before checkpointing a successful ledger call can replay that node. Ledger uniqueness and the existing posting lookup preserve the original payment reference. Revising evidence clears the approval and starts a new thread. A stale decision receives a conflict response.
+
+### Governance evidence
 
 | Layer | What to prove |
 | --- | --- |

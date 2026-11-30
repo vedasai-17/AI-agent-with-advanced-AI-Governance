@@ -1,0 +1,287 @@
+CUSTODIAN PROJECT GUIDE
+=======================
+
+1. PROJECT PURPOSE
+------------------
+Custodian is a bank accounts payable sandbox. It captures supplier invoices,
+shows the evidence behind their fields, checks them against reference records,
+and records a simulated payment after independent approval.
+
+The Next.js console supports four demo roles. A clerk uploads and corrects
+invoices, an approver makes a review decision, an auditor looks up the payment
+trail, and an operator can freeze posting or retry a workflow.
+
+The documented demo covers Phases 1–5. Phase 2 is manual entry, Phase 3 adds
+document extraction and hosted model options, and Phase 4 adds reconciliation
+with risk bands and reason codes. Phase 5 saves and resumes the approval
+workflow with LangGraph and PostgreSQL. The roadmap for Phases 6–8 is in plan.md.
+
+
+2. TECHNOLOGIES AND THEIR PURPOSES
+----------------------------------
+Next.js and React
+  Display the invoice inbox, source evidence, review queue, ledger, and audit
+  trail. The Next.js API proxy forwards console requests to FastAPI.
+
+Python, FastAPI, Pydantic, and Uvicorn
+  Run the API and internal HTTP services. Pydantic validates request bodies such
+  as review decisions and corrections.
+
+pypdf, Poppler, Tesseract, and Pillow
+  Read embedded PDF text, render scanned PDF pages, and perform optical
+  character recognition (OCR) on scans. The restricted OCR container handles
+  document processing in the extraction and reconciliation profiles.
+
+PostgreSQL, SQLAlchemy, and psycopg
+  Store vendor master records, purchase orders, receipts, prior payments,
+  invoice revisions, audit events, and sandbox ledger entries.
+
+MinIO and boto3
+  Store original files by their SHA-256 digest and archive audit events. The
+  audit bucket uses object locking.
+
+Presidio and LiteLLM
+  Presidio checks the allowlisted extraction payload for sensitive text before
+  it reaches LiteLLM. LiteLLM routes structured extraction and review summaries
+  to the configured provider.
+
+OpenAI, Groq, and Gemini
+  The hosted profile can use OpenAI for structured extraction and Groq for
+  summaries. The Gemini overlay uses Gemini for both. The backend validates
+  extraction against local evidence and owns the workflow decision.
+
+Cedar and cedarpy
+  Evaluate role-based and ledger authorization rules. Python applies the
+  invoice-matching checks and turns their outcomes into risk bands and reason
+  codes.
+
+Docker Compose, unittest, and FastAPI TestClient
+  Compose builds and connects the services. The test suite exercises the
+  workflow and gateway contracts using synthetic data and isolated storage.
+
+
+3. FILE-BY-FILE GUIDE
+---------------------
+
+Root files and configuration
+----------------------------
+README.md
+  Project overview, screenshots, local setup, example usage, and test results.
+
+plan.md
+  The eight-phase roadmap, data flow, API contracts, and governance design.
+
+requirements.txt
+  The Python packages used by the application and local tests.
+
+Dockerfile and console/Dockerfile
+  Build the API and restricted OCR images, and the Next.js console image.
+
+compose.yaml
+  Defines the base services, networks, storage volumes, and localhost ports.
+  The base API starts in manual mode.
+
+compose.extraction.yaml
+  Selects Phase 3 document extraction with OCR.
+
+compose.models.yaml and compose.gemini.yaml
+  Enable the hosted gateway and Presidio. The Gemini overlay selects the model
+  configuration that uses a single Gemini API key.
+
+compose.reconciliation.yaml
+  Selects the Phase 4 reconciliation mode for both the API and ledger.
+
+.gitignore
+  Excludes local credentials, databases, Python environments, and build output.
+
+Application files
+-----------------
+console/app/page.jsx
+  The browser interface for upload, evidence, review, ledger, and audit lookup.
+
+console/app/api/[...parts]/route.js
+  Proxies browser requests from /api to the FastAPI backend.
+
+ap/api.py
+  Defines login, upload, invoice details, download, correction, review, retry,
+  freeze, and audit endpoints. Records the initial upload and exposes the
+  current invoice state.
+
+ap/auth.py
+  Handles local demo sign-in and verifies signed session cookies. The target
+  Keycloak mode is available through a separate governance configuration.
+
+ap/documents.py and ap/runner.py
+  Read PDF and image content, perform OCR, and normalize fields. The runner
+  exposes an internal document-reading endpoint for the API.
+
+ap/intake.py
+  Runs extraction and the Phase 4 handoff. It persists findings and the risk
+  decision before asking a model for explanatory text.
+
+ap/policy.py and policy/finance.cedar
+  Apply reference checks and role and posting rules. Phase 4 checks include the
+  vendor, beneficiary, purchase order, receipt, currency, totals, and duplicates.
+
+ap/models.py, prompts/, and infra/litellm*.yaml
+  Control what goes to the provider, check model responses against evidence,
+  and configure the two gateway aliases and their instructions.
+
+ap/db.py and ap/fixtures.py
+  Define database records and transactions. Seed fictional vendors, purchase
+  orders, accepted receipts, and selected historical payments.
+
+ap/ledger.py
+  Rechecks current evidence and approval inside a transaction. Records a
+  posting and its audit event together and returns the existing result on a
+  repeat request for that approved invoice.
+
+ap/storage.py
+  Stores the original and archives audit events. The upload keeps its original
+  document even when a field needs correction or an invoice is held.
+
+Testing, samples, and later phases
+----------------------------------
+examples/demo/ and examples/heldout/
+  Fictional invoices, case manifests, and reference data. The original manifests
+  include target-workflow labels. The Phase 4 benchmark expects valid invoices
+  to wait for independent approval.
+
+tests/test_phase2.py, tests/test_phase3.py, and tests/test_phase4.py
+  Cover approval, document extraction, deterministic reconciliation, and
+  duplicate and stale-reference handling.
+
+tests/test_gateways.py and tooling/model_smoke.py
+  Verify model request contracts and, with credentials, exercise the configured
+  hosted provider using synthetic inputs.
+
+tooling/bootstrap.py and tooling/migrate.py
+  Generate local settings and prepare the database, permissions, and seed data.
+
+tooling/evaluate_extraction.py and tooling/evaluate_reconciliation.py
+  Run the extraction and Phase 4 benchmarks. Their JSON reports are saved in
+  evaluation/.
+
+ap/workflow.py, compose.governance.yaml, and compose.observability.yaml
+  ap/workflow.py runs the Phase 5 graph and its persistent approval interrupt.
+  The governance and observability profiles contain later-phase scaffolding.
+  See plan.md for their planned rollout and acceptance checks.
+
+
+4. CONFIGURATION
+----------------
+Run python -m tooling.bootstrap to generate the local .env. The generated
+DEMO_CLERK, DEMO_APPROVER, DEMO_AUDITOR, and DEMO_OPERATOR entries hold the
+passwords for the four demo accounts.
+
+API_PORT and CONSOLE_PORT control localhost ports. The Phase 4 example uses
+8104 and 3104. Docker Compose uses the project name to keep the demo volumes
+separate from the earlier phases.
+
+The Phase 4 local profile can run using the local extraction and summary path.
+For hosted access, set GEMINI_API_KEY for both model steps, or set
+OPENAI_API_KEY and GROQ_API_KEY for their respective steps. The corresponding
+Compose overlays select the gateway configuration. Keep real keys in .env.
+
+
+5. EXECUTION FLOW: STARTING THE APPLICATION
+-------------------------------------------
+1. Bootstrap generates local configuration and demo credentials.
+2. Docker Compose starts PostgreSQL and MinIO. The migration service sets up
+   tables, database roles, and synthetic reference data.
+3. Compose starts the API and internal ledger. The reconciliation profile also
+   connects the API to the isolated OCR runner.
+4. Once the API is healthy, the console is available on the configured
+   localhost port. The user signs in with one of the demo accounts.
+
+
+6. EXECUTION FLOW: UPLOADING AND RECONCILING AN INVOICE
+------------------------------------------------------
+1. A clerk sends a PDF, PNG, or JPEG using POST /invoices. The multipart field
+   is named file and the upload limit is 8 MiB.
+2. The API saves the original, records the document digest, and creates an
+   invoice ID and audit event.
+3. The scanner reads embedded PDF text or performs OCR on image-based pages.
+   The backend normalizes typed fields and records page evidence. Amounts are
+   stored as integer paise.
+4. When hosted extraction is enabled, an allowlisted set of field snippets and
+   page numbers goes through Presidio and LiteLLM. The backend compares the
+   result with locally parsed evidence.
+5. Phase 4 checks the fields against trusted records, assigns a risk band, and
+   records the disposition and reason codes. An active copy under the same
+   vendor and invoice number triggers PENDING_DUPLICATE.
+6. The optional reviewer summary receives outcome codes and pass or fail
+   values. The console displays it alongside the recorded decision and
+   reference records. A summary outage leaves the reconciliation decision in
+   force.
+
+
+7. EXECUTION FLOW: REVIEW, POSTING, AND AUDIT
+---------------------------------------------
+1. Low-risk and medium-risk invoices enter the independent approval queue.
+   A high-risk mismatch is held. Missing or ambiguous fields reach correction
+   when no hold takes precedence.
+2. An authorized approver other than the uploader or latest editor reviews the
+   current invoice revision with POST /invoices/{id}/review.
+3. The ledger rechecks the current revision, reference checks, freeze state,
+   approval, and payment uniqueness before writing the simulated payment.
+4. A successful posting creates one PAY- reference. The posting and its audit
+   event commit together, and the archive worker copies events to MinIO.
+5. The auditor uses GET /audit?reference=PAY-... or the console to trace the
+   payment back to the upload, checks, approval, and posting.
+
+Changing an invoice revision clears any previous approval. The operator can
+retry a pending duplicate after the original is rejected. The retry repeats
+the reference checks before returning it to review.
+
+In Phase 5, the review step pauses in a saved LangGraph checkpoint. Each thread
+uses the invoice ID and revision. The API records an authorized approval or
+rejection and resumes that thread. PostgreSQL checkpoints survive an API
+restart. Posting retries read the existing ledger result. A new invoice revision
+requires a new approval and its own checkpoint.
+
+To run Phase 5, use ports 8105 and 3105 and the command below. Its API reference
+is available on port 8105.
+
+  docker compose -p custodian-phase5 -f compose.yaml -f compose.orchestration.yaml --profile orchestration up -d --build --wait
+
+  .\.venv\Scripts\python -m unittest tests.test_phase5 -v
+  .\.venv\Scripts\python -m tooling.verify_orchestration
+
+
+8. RUNNING LOCALLY
+------------------
+From the repository root in PowerShell, with Python 3.13 and Docker Desktop
+using Linux containers:
+
+  py -3.13 -m venv .venv
+  .\.venv\Scripts\python -m pip install -r requirements.txt
+  .\.venv\Scripts\python -m tooling.bootstrap
+  $env:API_PORT = "8104"
+  $env:CONSOLE_PORT = "3104"
+  docker compose -p custodian-phase4 -f compose.yaml -f compose.reconciliation.yaml --profile reconciliation up -d --build --wait
+
+  Console   http://127.0.0.1:3104
+  API docs  http://127.0.0.1:8104/docs
+
+  .\.venv\Scripts\python -m unittest tests.test_phase2 tests.test_phase3 tests.test_phase4 -v
+  .\.venv\Scripts\python -m tooling.evaluate_reconciliation
+
+Local scan tests need Tesseract and Poppler on PATH, or tesserocr and English
+trained data for the Windows OCR fallback. README.md has the hosted profile
+commands and demo sequence.
+
+
+9. LIMITATIONS, SECURITY, AND RESULTS
+-------------------------------------
+- The sandbox supports synthetic INR invoices and one payment per purchase
+  order. Its OCR benchmark covers a small set of layouts and scan qualities.
+- Automated PDF processing accepts unencrypted files of one to six pages.
+  PNG and JPEG inputs are also bounded by image dimensions.
+- Original documents and beneficiary values stay inside the demo storage.
+  Hosted extraction receives only validated field snippets and page numbers.
+- The local demo uses signed sessions and Cedar authorization. The broader
+  identity, workflow orchestration, and observability work follows the roadmap.
+- Phase 4 matched the expected route, risk band, and reason for 40 of 40
+  held-out invoices. Twelve went to independent approval, 24 were held, and
+  four needed correction. The benchmark recorded zero automatic postings.

@@ -1,0 +1,178 @@
+INTERVIEW PROJECT EXPLANATION
+Custodian — Bank Accounts Payable AI Agent
+
+SHORT INTRODUCTION
+
+I built an accounts payable sandbox that reads supplier invoices, verifies the
+details against trusted records, and records a simulated payment after
+independent approval. A clerk can see where a value came from, an approver can
+review the decision, and an auditor can follow a payment reference back to the
+original invoice and its checks.
+
+The console uses Next.js, the API uses FastAPI, PostgreSQL holds the workflow
+and ledger records, and MinIO stores original files and audit copies. The AI
+can help extract fields and explain findings. Written checks and an independent
+approval control payment.
+
+
+HOW IT WORKS
+
+The project has two main flows.
+
+1. UPLOADING AND READING AN INVOICE
+
+1. The clerk uploads a PDF, PNG, or JPEG in the console.
+2. The API checks the file type and the 8 MiB limit. It saves the original
+   using its SHA-256 digest and creates an invoice record.
+3. pypdf reads selectable PDF text. For a scan, the restricted runner uses
+   Poppler when a PDF page needs rendering, then Tesseract for OCR.
+4. The parser normalizes the vendor, invoice number, date, currency, purchase
+   order, totals, and beneficiary. It retains the source page for each field
+   and stores monetary amounts as integer paise.
+5. If a hosted model is enabled, the system sends an allowlisted projection
+   through Presidio and LiteLLM. It compares the model's response with local
+   evidence. A missing or disputed value goes to correction when no hold
+   already applies.
+
+2. RECONCILING, APPROVING, AND POSTING
+
+1. The backend compares the invoice against the approved vendor and
+   beneficiary, purchase order, service receipt, and payment history.
+2. It checks whether the same vendor and invoice number already has an active
+   copy or payment. This catches the same invoice in a PDF and a rescan even
+   when their hashes differ.
+3. Phase 4 records the risk band and its reason codes before obtaining an
+   optional review summary. The model receives check codes and pass or fail
+   values. The application owns the decision to hold or move an invoice forward.
+4. An independent approver reviews the current revision. Any edit clears the
+   approval for the previous revision.
+5. The ledger repeats the checks in a database transaction. If the invoice is
+   eligible and the approval applies, it writes one simulated payment and
+   records the posting event. The auditor can look it up using its reference.
+
+
+WHAT EACH MAIN TECHNOLOGY DOES
+
+Next.js and React
+  Provide the invoice inbox, evidence view, approval queue, ledger, and audit
+  trail. The console forwards API calls through a server-side route.
+
+FastAPI and Pydantic
+  Expose HTTP endpoints and validate request bodies for actions such as
+  corrections and approval decisions.
+
+pypdf, Poppler, and Tesseract
+  Read selectable text, render PDF pages when needed, and convert scanned
+  images into text.
+
+PostgreSQL and SQLAlchemy
+  Store business records and support transactions across approval checks,
+  payment records, and audit events.
+
+MinIO
+  Keeps the original document and retention-locked audit copies so someone
+  can review the evidence later.
+
+Presidio and LiteLLM
+  Check the projected model input for sensitive data and route calls to the
+  configured hosted provider. I tested Gemini through LiteLLM for extraction
+  and the review summary. The project also offers an OpenAI and Groq profile.
+
+Cedar
+  Evaluates role and posting permissions. The Python reconciliation rules
+  determine which reference checks pass and which findings require a hold.
+
+Docker Compose
+  Starts the services, connects them on local networks, and keeps the phase
+  demos in separate volumes.
+
+
+EXAMPLE
+
+I upload the synthetic INR 18,400 Deccan Climate Services invoice. It matches
+vendor V-101, purchase order PO-1000, the beneficiary on file, and the accepted
+receipt. The system labels it low risk and sends it to independent approval.
+A scanned copy of the same invoice is held with PENDING_DUPLICATE even though
+the scan has a different SHA-256 digest. After the approver approves the
+original, the ledger records one simulated payment.
+
+A second example changes the beneficiary details. That invoice is held with
+BENEFICIARY_MISMATCH. The hold comes from the vendor master comparison, so an
+optimistic summary cannot change it.
+
+
+SIMPLE ARCHITECTURE SUMMARY
+
+Clerk → Next.js console → FastAPI → MinIO original + PostgreSQL invoice
+Invoice → PDF text or OCR → typed fields + source pages
+Hosted extraction → masked snippets → Presidio → LiteLLM → configured model
+Fields → reference checks → risk band + reason codes → hold, correction, or review
+Independent approval → internal ledger → simulated posting + audit event
+Auditor → payment reference → invoice evidence and decision history
+
+
+USEFUL INTERVIEW ANSWERS
+
+Why use AI for extraction and summaries?
+  "Invoices vary in formatting, and the review team benefits from a short
+  explanation. Locally parsed evidence validates the model's output. The
+  payment decision uses reference checks and an independent approval."
+
+How do you prevent duplicate payments?
+  "I match on vendor and invoice number in addition to recording the file hash.
+  The active-copy lookup and queue transition share a transaction. At posting
+  time the ledger rechecks payment history and enforces uniqueness in the
+  database."
+
+What makes an approval independent?
+  "The approver must have the approver role and must be someone other than the
+  uploader or latest editor. The approval applies to one invoice revision, and
+  the ledger rechecks it before writing the payment."
+
+What happens if the review model is unavailable?
+  "Phase 4 saves the reconciliation result first. If the summary call fails,
+  the audit trail records the failure and the review or hold remains in force.
+  An extraction outage follows the retry path."
+
+How do you protect private invoice data?
+  "The original and beneficiary stay in the sandbox. The hosted extractor
+  receives validated snippets and page numbers. The summary receives check codes
+  and outcomes. The console masks the beneficiary evidence."
+
+How did you evaluate it?
+  "I compared PDF text alone with PDF text plus Tesseract on 36 legible synthetic
+  invoices. Exact matches per critical field increased from 25 to 36. In the
+  40-document reconciliation set, all records matched the expected route, risk
+  band, and reason. Twelve went to review, 24 were held, and four needed
+  correction. No automatic payment was recorded."
+
+How does the workflow survive a restart?
+  "LangGraph saves a checkpoint in PostgreSQL when the review node pauses.
+  The API records the authorized human decision against the current invoice
+  revision and resumes the same thread. A rejection ends the graph. If a
+  payment succeeded but its response was lost, replaying the posting node
+  returns the existing payment reference."
+
+What are the current limitations?
+  "The demo uses synthetic INR invoices, a small set of layouts, and one payment
+  per purchase order. Phase 5 adds persisted LangGraph orchestration and
+  approval interrupts. The broader identity and operations layers are
+  described in the project plan."
+
+
+PROJECT FILES TO REVIEW
+
+README.md                    Setup, screenshots, and benchmark results
+project_info.txt             File map, configuration, and execution flows
+plan.md                      System architecture and the eight-phase roadmap
+console/app/page.jsx         Console workflow and invoice evidence
+ap/api.py                    Upload, correction, review, and audit endpoints
+ap/documents.py              PDF text extraction, OCR, and field normalization
+ap/intake.py                 Extraction and independent review handoff
+ap/policy.py                 Reconciliation checks, reason codes, and risk bands
+ap/models.py                 Provider payloads and model response validation
+ap/ledger.py                 Transactional and idempotent sandbox posting
+ap/workflow.py               Persistent graph and human approval interrupt
+tests/test_phase5.py         Restart, rejection, revisions, and replay checks
+tests/test_phase4.py         Duplicate, beneficiary, and ledger recheck tests
+evaluation/phase4.json       Results for the 40 held-out synthetic invoices

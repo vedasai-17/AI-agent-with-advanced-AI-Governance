@@ -16,7 +16,7 @@ PAYABLE_STATES = ("review", "ready", "queued")
 
 
 def reconciliation_mode():
-    return os.getenv("INVOICE_MODE") == "reconciliation"
+    return os.getenv("INVOICE_MODE") in ("reconciliation", "orchestration")
 
 
 def policy_version():

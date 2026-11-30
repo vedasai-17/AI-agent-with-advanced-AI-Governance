@@ -180,7 +180,8 @@ export default function Home() {
       .includes(search.toLowerCase()),
   );
   const manual = me?.invoice_mode === "manual";
-  const reconciliation = me?.invoice_mode === "reconciliation";
+  const orchestration = me?.invoice_mode === "orchestration";
+  const reconciliation = orchestration || me?.invoice_mode === "reconciliation";
   const showRisk = reconciliation || me?.invoice_mode === "assisted";
   if (!loaded)
     return (
@@ -246,7 +247,7 @@ export default function Home() {
         <div className="identity">
           <strong>{me.role}</strong>
           <small>
-            {manual ? "Manual entry" : reconciliation ? "Reconciliation" : me.hosted_models ? "Hosted extraction" : "Local extraction"}
+            {manual ? "Manual entry" : orchestration ? "Approval workflow" : reconciliation ? "Reconciliation" : me.hosted_models ? "Hosted extraction" : "Local extraction"}
           </small>
           <button
             onClick={() =>
@@ -339,6 +340,9 @@ export default function Home() {
                   <p><strong>{selected.models.risk?.provider === "local" ? "Checks summary" : "AI review summary"}</strong><br />{selected.summary}</p>
                 ) : <p>{selected.summary || title(selected.status)}</p>}
                 <small>Policy {selected.policy}</small>
+                {selected.workflow?.awaiting_approval && (
+                  <p>The workflow is saved and awaiting independent approval.</p>
+                )}
                 {showRisk && selected.risk_band && <p>Risk level · {selected.risk_band}</p>}
                 {showRisk && selected.routing_reasons?.includes("APPROVAL_LIMIT") && (
                   <p>The total exceeds the ₹25,000 automatic posting limit.</p>

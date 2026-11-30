@@ -14,6 +14,12 @@ from .ledger import submit
 from .policy import VERSION, assess, risk_band, route, routing_reasons
 
 
+def orchestrated():
+    import os
+
+    return os.getenv("INVOICE_MODE") == "orchestration"
+
+
 class State(TypedDict, total=False):
     run: str
     revision: int
@@ -32,12 +38,22 @@ def extract(state):
             return {"status": inv.status if inv else "stale"}
         digest, run = inv.digest, inv.id
     try:
-        pages = documents.pages_for(storage.read(digest))
-        fields, evidence = documents.parse(pages)
+        if orchestrated():
+            from .intake import read_document
+
+            fields, evidence = read_document(storage.read(digest))
+        else:
+            pages = documents.pages_for(storage.read(digest))
+            fields, evidence = documents.parse(pages)
     except Exception:
+        if orchestrated():
+            return provider_error(state, "document_reader")
         fields, evidence = {"ambiguous": True}, {}
     try:
-        meta = models.extract(fields, evidence, run)
+        if orchestrated() and (not fields.get("amount") or fields.get("ambiguous")):
+            meta = {"provider": "local", "model": "label-reader", "prompt": "1"}
+        else:
+            meta = models.extract(fields, evidence, run)
     except Exception:
         return provider_error(state, "extraction")
     with transaction() as s:
@@ -72,6 +88,11 @@ def verify(state):
         inv = current(s, state)
         if not inv or inv.status != "extracted":
             return {"status": inv.status if inv else "stale"}
+        if orchestrated():
+            from .intake import record_reconciliation
+
+            record_reconciliation(s, inv, "verifier")
+            return {"status": "verified"}
         inv.findings = assess(s, inv)
         inv.status = "verified"
         event(
@@ -81,6 +102,18 @@ def verify(state):
 
 
 def risk(state):
+    if orchestrated():
+        from .intake import summarize_reconciliation
+
+        with Session(engine) as s:
+            inv = current(s, state)
+            if not inv or inv.status not in ("review", "held", "needs_fields"):
+                return {"status": inv.status if inv else "stale"}
+            outcome, checks = inv.status, inv.findings
+        summarize_reconciliation(state["run"], state["revision"], outcome, checks)
+        with Session(engine) as s:
+            inv = current(s, state)
+            return {"status": inv.status if inv else "stale"}
     with Session(engine) as s:
         inv = current(s, state)
         if not inv or inv.status != "verified":
@@ -113,7 +146,7 @@ def risk(state):
 
 
 def review(state):
-    interrupt(
+    decision = interrupt(
         {
             "invoice": state["run"],
             "revision": state["revision"],
@@ -122,6 +155,8 @@ def review(state):
     )
     with Session(engine) as s:
         inv = current(s, state)
+        if orchestrated() and decision.get("revision") != state["revision"]:
+            raise ValueError("Review resume requires the current revision")
         return {"status": inv.status if inv else "stale"}
 
 
@@ -168,13 +203,24 @@ def workflow():
     else:
         from langgraph.checkpoint.sqlite import SqliteSaver
 
-        with closing(
-            sqlite3.connect(DATA / "checkpoints.db", check_same_thread=False)
-        ) as conn:
-            yield graph(SqliteSaver(conn))
+        # SQLite is the local fallback. Serialize its saver lifetimes because
+        # schema initialization takes a write lock on each new connection.
+        with (
+            _sqlite_lock,
+            closing(
+                sqlite3.connect(
+                    DATA / "checkpoints.db", check_same_thread=False, timeout=30
+                )
+            ) as conn,
+        ):
+            saver = SqliteSaver(conn)
+            saver.setup()
+            conn.commit()
+            yield graph(saver)
 
 
 _locks = [threading.RLock() for _ in range(64)]
+_sqlite_lock = threading.RLock()
 
 
 def init_checkpoints():
@@ -236,3 +282,14 @@ def drive(run, revision):
         else:
             return
         app.invoke(value, config=cfg)
+
+
+def progress(run, revision):
+    with workflow() as app:
+        snapshot = app.get_state({"configurable": {"thread_id": f"{run}:{revision}"}})
+        return {
+            "thread_id": f"{run}:{revision}",
+            "next_steps": list(snapshot.next),
+            "awaiting_approval": bool(snapshot.interrupts),
+            "checkpointed": bool(snapshot.values),
+        }
