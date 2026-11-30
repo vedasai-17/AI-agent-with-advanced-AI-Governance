@@ -1,0 +1,104 @@
+name: custodian-ap
+x-core: &core
+  image: custodian-core:local
+  build: {context: ., target: core}
+x-postgres: &dburl "postgresql+psycopg://custodian:${POSTGRES_PASSWORD:?Run tooling.bootstrap}@postgres/custodian"
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: custodian
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: custodian
+    volumes: [pg:/var/lib/postgresql/data, ./infra/init.sql:/docker-entrypoint-initdb.d/databases.sql:ro]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U custodian -d custodian]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  minio:
+    build: {context: ., dockerfile: infra/minio.Dockerfile}
+    image: custodian-minio:local
+    command: [server, /data]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
+    volumes: [objects:/data]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:9000/minio/health/ready')"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+  ocr:
+    profiles: [extraction, models]
+    image: custodian-ocr:local
+    build: {context: ., target: ocr}
+    networks: [documents]
+    read_only: true
+    tmpfs: [/tmp:size=128m]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 768m
+    pids_limit: 64
+    cpus: 1.5
+  migrate:
+    <<: *core
+    command: [python, -m, tooling.migrate]
+    environment:
+      DATABASE_URL: *dburl
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?Run tooling.bootstrap}
+      LEDGER_DB_PASSWORD: ${LEDGER_DB_PASSWORD}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD}
+      MLFLOW_DB_PASSWORD: ${MLFLOW_DB_PASSWORD}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      INFISICAL_DB_PASSWORD: ${INFISICAL_DB_PASSWORD}
+      LANGFUSE_DB_PASSWORD: ${LANGFUSE_DB_PASSWORD}
+    depends_on:
+      postgres: {condition: service_healthy}
+  ledger:
+    <<: *core
+    command: [uvicorn, ap.ledger:app, --host, "0.0.0.0", --port, "8000"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://ap_ledger:${LEDGER_DB_PASSWORD}@postgres/custodian
+      LEDGER_TOKEN: ${LEDGER_TOKEN}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  api:
+    <<: *core
+    restart: on-failure:5
+    ports: ["127.0.0.1:${API_PORT:-8100}:8000"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://ap_backend:${API_DB_PASSWORD}@postgres/custodian
+      PRESEEDED: "1"
+      INVOICE_MODE: manual
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      LEDGER_URL: http://ledger:8000
+      LEDGER_TOKEN: ${LEDGER_TOKEN}
+      SESSION_SECRET: ${SESSION_SECRET}
+      DEMO_CLERK: ${DEMO_CLERK}
+      DEMO_APPROVER: ${DEMO_APPROVER}
+      DEMO_AUDITOR: ${DEMO_AUDITOR}
+      DEMO_OPERATOR: ${DEMO_OPERATOR}
+    depends_on:
+      postgres: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+      minio: {condition: service_healthy}
+      ledger: {condition: service_started}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+  console:
+    build: ./console
+    environment: {API_URL: "http://api:8000", HOSTNAME: "0.0.0.0"}
+    ports: ["127.0.0.1:${CONSOLE_PORT:-3100}:3000"]
+    depends_on:
+      api: {condition: service_healthy}
+volumes:
+  pg: {}
+  objects: {}
+networks:
+  documents: {internal: true}

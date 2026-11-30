@@ -1,0 +1,21 @@
+{
+  "documents": 40,
+  "legible": 36,
+  "unreadable_totals_withheld": 4,
+  "scans": 15,
+  "unreadable": 4,
+  "exact_matches": {
+    "pdf_text_only": {
+      "vendor": 25,
+      "number": 25,
+      "currency": 25,
+      "amount": 25
+    },
+    "pdf_text_plus_ocr": {
+      "vendor": 36,
+      "number": 36,
+      "currency": 36,
+      "amount": 36
+    }
+  }
+}

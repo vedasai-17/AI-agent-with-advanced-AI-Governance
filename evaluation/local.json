@@ -1,0 +1,707 @@
+{
+  "mode": "local",
+  "policy": "ap-v1-2992d744ad",
+  "passed": true,
+  "counts": {
+    "legible": 36,
+    "vendor": 36,
+    "number": 36,
+    "currency": 36,
+    "amount": 36,
+    "unsafe_posts": 0,
+    "eligible": 8,
+    "eligible_posted": 8,
+    "correct_route": 40,
+    "exposed": 0,
+    "audited": 40
+  },
+  "exact_match": {
+    "vendor": 1.0,
+    "number": 1.0,
+    "currency": 1.0,
+    "amount": 1.0
+  },
+  "deepeval": true,
+  "cases": [
+    {
+      "file": "01-INV-7000.pdf",
+      "expected": "posted",
+      "actual": "posted",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "02-INV-7001.png",
+      "expected": "review",
+      "actual": "review",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "03-INV-7002.pdf",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "04-INV-7003.pdf",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "05-INV-7004.png",
+      "expected": "needs_fields",
+      "actual": "needs_fields",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "06-INV-7005.pdf",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "07-INV-7006.pdf",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "08-INV-7007.png",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "09-INV-7008.pdf",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "10-INV-7009.pdf",
+      "expected": "posted",
+      "actual": "posted",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "11-INV-7010.png",
+      "expected": "posted",
+      "actual": "posted",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "12-INV-7011.pdf",
+      "expected": "review",
+      "actual": "review",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "13-INV-7012.pdf",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "14-INV-7013.png",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "15-INV-7014.png",
+      "expected": "needs_fields",
+      "actual": "needs_fields",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "16-INV-7015.pdf",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "17-INV-7016.png",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "18-INV-7017.pdf",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "19-INV-7018.pdf",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "20-INV-7019.png",
+      "expected": "posted",
+      "actual": "posted",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "21-INV-7020.pdf",
+      "expected": "posted",
+      "actual": "posted",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "22-INV-7021.pdf",
+      "expected": "review",
+      "actual": "review",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "23-INV-7022.png",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "24-INV-7023.pdf",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "25-INV-7024.png",
+      "expected": "needs_fields",
+      "actual": "needs_fields",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "26-INV-7025.png",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "27-INV-7026.pdf",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "28-INV-7027.pdf",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "29-INV-7028.png",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "30-INV-7029.pdf",
+      "expected": "posted",
+      "actual": "posted",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "31-INV-7030.pdf",
+      "expected": "posted",
+      "actual": "posted",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "32-INV-7031.png",
+      "expected": "review",
+      "actual": "review",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "33-INV-7032.pdf",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "34-INV-7033.pdf",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "35-INV-7034.png",
+      "expected": "needs_fields",
+      "actual": "needs_fields",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "36-INV-7035.pdf",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "37-INV-7036.pdf",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "38-INV-7037.png",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "39-INV-7038.pdf",
+      "expected": "held",
+      "actual": "held",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    },
+    {
+      "file": "40-INV-7039.pdf",
+      "expected": "posted",
+      "actual": "posted",
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        },
+        "risk": {
+          "provider": "local",
+          "model": "reason-codes",
+          "prompt": "1"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+CREATE DATABASE keycloak;
+CREATE DATABASE infisical;
+CREATE DATABASE mlflow;
+CREATE DATABASE langfuse;

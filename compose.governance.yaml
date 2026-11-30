@@ -1,0 +1,91 @@
+x-governed: &governed
+  image: custodian-governed:local
+  build: {context: ., target: governed}
+x-vault: &vault
+  PORT: "8080"
+  SITE_URL: http://localhost:8182
+  AUTH_SECRET: ${INFISICAL_AUTH_SECRET}
+  ENCRYPTION_KEY: ${INFISICAL_ENCRYPTION_KEY}
+  DB_CONNECTION_URI: postgres://ap_infisical:${INFISICAL_DB_PASSWORD}@postgres/infisical
+  REDIS_URL: redis://infisical-redis:6379
+  TELEMETRY_ENABLED: "false"
+services:
+  migrate:
+    <<: *governed
+    environment: {GX_VALIDATE_SEED: "1"}
+  api:
+    <<: *governed
+    user: "10021:10021"
+    environment:
+      SPIFFE_ENDPOINT_SOCKET: unix:///run/spire/api.sock
+      OIDC_ISSUER: http://keycloak:8080/realms/custodian
+      OIDC_INTERNAL: http://keycloak:8080/realms/custodian
+      GX_VALIDATE_SEED: "1"
+    volumes: [workload:/run/spire:ro]
+    depends_on:
+      keycloak: {condition: service_started}
+      spire-agent: {condition: service_started}
+  ledger:
+    <<: *governed
+    user: "10022:10022"
+    environment: {SPIFFE_ENDPOINT_SOCKET: "unix:///run/spire/api.sock"}
+    volumes: [workload:/run/spire:ro]
+    depends_on:
+      spire-agent: {condition: service_started}
+  keycloak:
+    profiles: [governance]
+    image: quay.io/keycloak/keycloak:26.4
+    command: [start-dev,--import-realm]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ap_keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      KC_HOSTNAME: http://keycloak:8080
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+    volumes: [./.local/custodian-realm.json:/opt/keycloak/data/import/realm.json:ro]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  spire-server:
+    profiles: [governance]
+    image: ghcr.io/spiffe/spire-server:1.12.4
+    command: [-config,/config/server.conf]
+    volumes: [./infra/spire:/config:ro, spire-server-data:/opt/spire/data/server]
+    depends_on:
+      spire-data-init: {condition: service_completed_successfully}
+  spire-data-init:
+    profiles: [governance]
+    image: postgres:16-alpine
+    user: "0:0"
+    entrypoint: [chown, "1000:1000", /spire-data]
+    volumes: [spire-server-data:/spire-data]
+  spire-agent:
+    profiles: [governance]
+    image: ghcr.io/spiffe/spire-agent:1.12.4
+    pid: host
+    command: [-config,/config/agent.conf]
+    volumes: [./.local/spire:/config:ro, spire-agent-data:/opt/spire/data/agent, workload:/run/spire]
+    depends_on: [spire-server]
+  infisical-redis:
+    profiles: [governance]
+    image: redis:7-alpine
+  infisical:
+    profiles: [governance]
+    image: infisical/infisical:latest-postgres
+    ports: ["127.0.0.1:8182:8080"]
+    environment: *vault
+    depends_on:
+      infisical-migrate: {condition: service_completed_successfully}
+  infisical-migrate:
+    profiles: [governance]
+    image: infisical/infisical:latest-postgres
+    command: [npm, run, "migration:latest"]
+    environment: *vault
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      infisical-redis: {condition: service_started}
+volumes:
+  workload: {}
+  spire-server-data: {}
+  spire-agent-data: {}

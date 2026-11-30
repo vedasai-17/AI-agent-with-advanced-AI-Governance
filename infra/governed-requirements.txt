@@ -1,0 +1,4 @@
+spiffe==0.4.0
+great-expectations>=1.7,<2
+langfuse>=3,<5
+mlflow>=3.3,<4

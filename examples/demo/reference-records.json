@@ -1,0 +1,20 @@
+{
+  "vendor": {
+    "id": "V-101",
+    "name": "Deccan Climate Services",
+    "approved_beneficiary": "990011220011"
+  },
+  "purchase_order": {
+    "id": "PO-1000",
+    "vendor": "V-101",
+    "currency": "INR",
+    "amount_paise": 1840000
+  },
+  "service_receipt": {
+    "id": "SR-1000",
+    "po": "PO-1000",
+    "accepted": true
+  },
+  "high_value_order": "PO-1001",
+  "sequence": "Submit the clean invoice before its duplicate scan."
+}

@@ -1,0 +1,8 @@
+services:
+  api:
+    networks: [default, documents]
+    environment:
+      INVOICE_MODE: extraction
+      OCR_URL: http://ocr:8000
+    depends_on:
+      ocr: {condition: service_started}

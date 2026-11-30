@@ -1,0 +1,9 @@
+.git
+.venv
+.env
+.local
+**/__pycache__
+console
+examples
+infra/vendor
+tmp

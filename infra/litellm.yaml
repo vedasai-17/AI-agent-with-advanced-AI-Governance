@@ -1,0 +1,17 @@
+model_list:
+  - model_name: ap-extract
+    litellm_params:
+      model: os.environ/OPENAI_MODEL
+      api_key: os.environ/OPENAI_API_KEY
+  - model_name: ap-risk
+    litellm_params:
+      model: os.environ/GROQ_MODEL
+      api_key: os.environ/GROQ_API_KEY
+      api_base: https://api.groq.com/openai/v1
+general_settings:
+  master_key: os.environ/LITELLM_KEY
+litellm_settings:
+  telemetry: false
+  set_verbose: false
+  turn_off_message_logging: true
+  request_timeout: 35

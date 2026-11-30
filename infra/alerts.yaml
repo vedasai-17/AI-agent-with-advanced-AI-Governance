@@ -1,0 +1,17 @@
+groups:
+  - name: payable
+    rules:
+      - alert: ModelProviderFailure
+        expr: increase(custodian_provider_failures_total[5m]) > 0 or custodian_invoices{status="provider_error"} > 0
+        labels: {severity: warning}
+        annotations: {summary: "A hosted model request failed. Inspect the run and retry after recovery."}
+      - alert: ApprovalQueueGrowing
+        expr: custodian_invoices{status="review"} > 10
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "More than ten invoices await independent review."}
+      - alert: AuditArchiveDelayed
+        expr: custodian_unarchived_events > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Audit records are waiting for retention-locked storage."}

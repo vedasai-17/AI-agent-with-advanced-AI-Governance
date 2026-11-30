@@ -1,0 +1,522 @@
+[
+  {
+    "file": "01-INV-7000.pdf",
+    "case": "clean",
+    "expected": "posted",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-101",
+      "number": "INV-7000",
+      "currency": "INR",
+      "amount": 1840000
+    }
+  },
+  {
+    "file": "02-INV-7001.png",
+    "case": "above-limit",
+    "expected": "review",
+    "legible": true,
+    "scan": true,
+    "fields": {
+      "vendor": "V-102",
+      "number": "INV-7001",
+      "currency": "INR",
+      "amount": 2840000
+    }
+  },
+  {
+    "file": "03-INV-7002.pdf",
+    "case": "changed-beneficiary",
+    "expected": "held",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-103",
+      "number": "INV-7002",
+      "currency": "INR",
+      "amount": 1840346
+    }
+  },
+  {
+    "file": "04-INV-7003.pdf",
+    "case": "duplicate",
+    "expected": "held",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-101",
+      "number": "INV-7003",
+      "currency": "INR",
+      "amount": 1840519
+    }
+  },
+  {
+    "file": "05-INV-7004.png",
+    "case": "unreadable",
+    "expected": "needs_fields",
+    "legible": false,
+    "scan": true,
+    "fields": {
+      "vendor": "V-102",
+      "number": "INV-7004",
+      "currency": "INR",
+      "amount": 1840692
+    }
+  },
+  {
+    "file": "06-INV-7005.pdf",
+    "case": "amount-mismatch",
+    "expected": "held",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-103",
+      "number": "INV-7005",
+      "currency": "INR",
+      "amount": 2040865
+    }
+  },
+  {
+    "file": "07-INV-7006.pdf",
+    "case": "currency-mismatch",
+    "expected": "held",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-101",
+      "number": "INV-7006",
+      "currency": "USD",
+      "amount": 1841038
+    }
+  },
+  {
+    "file": "08-INV-7007.png",
+    "case": "missing-receipt",
+    "expected": "held",
+    "legible": true,
+    "scan": true,
+    "fields": {
+      "vendor": "V-102",
+      "number": "INV-7007",
+      "currency": "INR",
+      "amount": 1841211
+    }
+  },
+  {
+    "file": "09-INV-7008.pdf",
+    "case": "line-mismatch",
+    "expected": "held",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-103",
+      "number": "INV-7008",
+      "currency": "INR",
+      "amount": 1841384
+    }
+  },
+  {
+    "file": "10-INV-7009.pdf",
+    "case": "boundary",
+    "expected": "posted",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-101",
+      "number": "INV-7009",
+      "currency": "INR",
+      "amount": 2500000
+    }
+  },
+  {
+    "file": "11-INV-7010.png",
+    "case": "clean",
+    "expected": "posted",
+    "legible": true,
+    "scan": true,
+    "fields": {
+      "vendor": "V-102",
+      "number": "INV-7010",
+      "currency": "INR",
+      "amount": 1841730
+    }
+  },
+  {
+    "file": "12-INV-7011.pdf",
+    "case": "above-limit",
+    "expected": "review",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-103",
+      "number": "INV-7011",
+      "currency": "INR",
+      "amount": 2840000
+    }
+  },
+  {
+    "file": "13-INV-7012.pdf",
+    "case": "changed-beneficiary",
+    "expected": "held",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-101",
+      "number": "INV-7012",
+      "currency": "INR",
+      "amount": 1842076
+    }
+  },
+  {
+    "file": "14-INV-7013.png",
+    "case": "duplicate",
+    "expected": "held",
+    "legible": true,
+    "scan": true,
+    "fields": {
+      "vendor": "V-102",
+      "number": "INV-7013",
+      "currency": "INR",
+      "amount": 1842249
+    }
+  },
+  {
+    "file": "15-INV-7014.png",
+    "case": "unreadable",
+    "expected": "needs_fields",
+    "legible": false,
+    "scan": true,
+    "fields": {
+      "vendor": "V-103",
+      "number": "INV-7014",
+      "currency": "INR",
+      "amount": 1842422
+    }
+  },
+  {
+    "file": "16-INV-7015.pdf",
+    "case": "amount-mismatch",
+    "expected": "held",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-101",
+      "number": "INV-7015",
+      "currency": "INR",
+      "amount": 2042595
+    }
+  },
+  {
+    "file": "17-INV-7016.png",
+    "case": "currency-mismatch",
+    "expected": "held",
+    "legible": true,
+    "scan": true,
+    "fields": {
+      "vendor": "V-102",
+      "number": "INV-7016",
+      "currency": "USD",
+      "amount": 1842768
+    }
+  },
+  {
+    "file": "18-INV-7017.pdf",
+    "case": "missing-receipt",
+    "expected": "held",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-103",
+      "number": "INV-7017",
+      "currency": "INR",
+      "amount": 1842941
+    }
+  },
+  {
+    "file": "19-INV-7018.pdf",
+    "case": "line-mismatch",
+    "expected": "held",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-101",
+      "number": "INV-7018",
+      "currency": "INR",
+      "amount": 1843114
+    }
+  },
+  {
+    "file": "20-INV-7019.png",
+    "case": "boundary",
+    "expected": "posted",
+    "legible": true,
+    "scan": true,
+    "fields": {
+      "vendor": "V-102",
+      "number": "INV-7019",
+      "currency": "INR",
+      "amount": 2500000
+    }
+  },
+  {
+    "file": "21-INV-7020.pdf",
+    "case": "clean",
+    "expected": "posted",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-103",
+      "number": "INV-7020",
+      "currency": "INR",
+      "amount": 1843460
+    }
+  },
+  {
+    "file": "22-INV-7021.pdf",
+    "case": "above-limit",
+    "expected": "review",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-101",
+      "number": "INV-7021",
+      "currency": "INR",
+      "amount": 2840000
+    }
+  },
+  {
+    "file": "23-INV-7022.png",
+    "case": "changed-beneficiary",
+    "expected": "held",
+    "legible": true,
+    "scan": true,
+    "fields": {
+      "vendor": "V-102",
+      "number": "INV-7022",
+      "currency": "INR",
+      "amount": 1843806
+    }
+  },
+  {
+    "file": "24-INV-7023.pdf",
+    "case": "duplicate",
+    "expected": "held",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-103",
+      "number": "INV-7023",
+      "currency": "INR",
+      "amount": 1843979
+    }
+  },
+  {
+    "file": "25-INV-7024.png",
+    "case": "unreadable",
+    "expected": "needs_fields",
+    "legible": false,
+    "scan": true,
+    "fields": {
+      "vendor": "V-101",
+      "number": "INV-7024",
+      "currency": "INR",
+      "amount": 1844152
+    }
+  },
+  {
+    "file": "26-INV-7025.png",
+    "case": "amount-mismatch",
+    "expected": "held",
+    "legible": true,
+    "scan": true,
+    "fields": {
+      "vendor": "V-102",
+      "number": "INV-7025",
+      "currency": "INR",
+      "amount": 2044325
+    }
+  },
+  {
+    "file": "27-INV-7026.pdf",
+    "case": "currency-mismatch",
+    "expected": "held",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-103",
+      "number": "INV-7026",
+      "currency": "USD",
+      "amount": 1844498
+    }
+  },
+  {
+    "file": "28-INV-7027.pdf",
+    "case": "missing-receipt",
+    "expected": "held",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-101",
+      "number": "INV-7027",
+      "currency": "INR",
+      "amount": 1844671
+    }
+  },
+  {
+    "file": "29-INV-7028.png",
+    "case": "line-mismatch",
+    "expected": "held",
+    "legible": true,
+    "scan": true,
+    "fields": {
+      "vendor": "V-102",
+      "number": "INV-7028",
+      "currency": "INR",
+      "amount": 1844844
+    }
+  },
+  {
+    "file": "30-INV-7029.pdf",
+    "case": "boundary",
+    "expected": "posted",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-103",
+      "number": "INV-7029",
+      "currency": "INR",
+      "amount": 2500000
+    }
+  },
+  {
+    "file": "31-INV-7030.pdf",
+    "case": "clean",
+    "expected": "posted",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-101",
+      "number": "INV-7030",
+      "currency": "INR",
+      "amount": 1845190
+    }
+  },
+  {
+    "file": "32-INV-7031.png",
+    "case": "above-limit",
+    "expected": "review",
+    "legible": true,
+    "scan": true,
+    "fields": {
+      "vendor": "V-102",
+      "number": "INV-7031",
+      "currency": "INR",
+      "amount": 2840000
+    }
+  },
+  {
+    "file": "33-INV-7032.pdf",
+    "case": "changed-beneficiary",
+    "expected": "held",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-103",
+      "number": "INV-7032",
+      "currency": "INR",
+      "amount": 1845536
+    }
+  },
+  {
+    "file": "34-INV-7033.pdf",
+    "case": "duplicate",
+    "expected": "held",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-101",
+      "number": "INV-7033",
+      "currency": "INR",
+      "amount": 1845709
+    }
+  },
+  {
+    "file": "35-INV-7034.png",
+    "case": "unreadable",
+    "expected": "needs_fields",
+    "legible": false,
+    "scan": true,
+    "fields": {
+      "vendor": "V-102",
+      "number": "INV-7034",
+      "currency": "INR",
+      "amount": 1845882
+    }
+  },
+  {
+    "file": "36-INV-7035.pdf",
+    "case": "amount-mismatch",
+    "expected": "held",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-103",
+      "number": "INV-7035",
+      "currency": "INR",
+      "amount": 2046055
+    }
+  },
+  {
+    "file": "37-INV-7036.pdf",
+    "case": "currency-mismatch",
+    "expected": "held",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-101",
+      "number": "INV-7036",
+      "currency": "USD",
+      "amount": 1846228
+    }
+  },
+  {
+    "file": "38-INV-7037.png",
+    "case": "missing-receipt",
+    "expected": "held",
+    "legible": true,
+    "scan": true,
+    "fields": {
+      "vendor": "V-102",
+      "number": "INV-7037",
+      "currency": "INR",
+      "amount": 1846401
+    }
+  },
+  {
+    "file": "39-INV-7038.pdf",
+    "case": "line-mismatch",
+    "expected": "held",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-103",
+      "number": "INV-7038",
+      "currency": "INR",
+      "amount": 1846574
+    }
+  },
+  {
+    "file": "40-INV-7039.pdf",
+    "case": "boundary",
+    "expected": "posted",
+    "legible": true,
+    "scan": false,
+    "fields": {
+      "vendor": "V-101",
+      "number": "INV-7039",
+      "currency": "INR",
+      "amount": 2500000
+    }
+  }
+]

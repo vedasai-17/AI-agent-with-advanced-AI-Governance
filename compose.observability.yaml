@@ -1,0 +1,88 @@
+x-observed: &observed
+  image: custodian-governed:local
+  build: {context: ., target: governed}
+x-langfuse: &langfuse
+  DATABASE_URL: postgresql://ap_langfuse:${LANGFUSE_DB_PASSWORD}@postgres/langfuse
+  SALT: ${LANGFUSE_SALT}
+  ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY}
+  CLICKHOUSE_URL: http://clickhouse:8123
+  CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+  CLICKHOUSE_USER: default
+  CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+  CLICKHOUSE_CLUSTER_ENABLED: "false"
+  REDIS_HOST: trace-redis
+  REDIS_PORT: "6379"
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: custodian-traces
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+  TELEMETRY_ENABLED: "false"
+services:
+  api:
+    <<: *observed
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      LANGFUSE_BASE_URL: http://langfuse:3000
+      LANGFUSE_HOST: http://langfuse:3000
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
+    depends_on:
+      mlflow: {condition: service_started}
+      langfuse: {condition: service_started}
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.5.0
+    ports: ["127.0.0.1:9190:9090"]
+    volumes: [./infra/prometheus.yaml:/etc/prometheus/prometheus.yml:ro, ./infra/alerts.yaml:/etc/prometheus/alerts.yml:ro, metrics:/prometheus]
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:12.2.0
+    ports: ["127.0.0.1:3180:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+    volumes: [./infra/grafana/provisioning:/etc/grafana/provisioning:ro, ./infra/grafana/dashboards:/var/lib/custodian/dashboards:ro, dashboards:/var/lib/grafana]
+  mlflow:
+    <<: *observed
+    profiles: [observability]
+    command: [mlflow,server,--host,"0.0.0.0",--port,"5000",--allowed-hosts,"mlflow:5000,localhost:5150,127.0.0.1:5150",--backend-store-uri,"postgresql+psycopg://ap_mlflow:${MLFLOW_DB_PASSWORD}@postgres/mlflow",--no-serve-artifacts]
+    ports: ["127.0.0.1:5150:5000"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  trace-redis:
+    profiles: [observability]
+    image: redis:7-alpine
+  clickhouse:
+    profiles: [observability]
+    image: clickhouse/clickhouse-server:25.8
+    environment:
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+    volumes: [traces:/var/lib/clickhouse]
+  langfuse-worker:
+    profiles: [observability]
+    image: langfuse/langfuse-worker:3
+    restart: on-failure
+    environment: *langfuse
+    depends_on: [clickhouse,trace-redis,minio,postgres]
+  langfuse:
+    profiles: [observability]
+    image: langfuse/langfuse:3
+    restart: on-failure
+    ports: ["127.0.0.1:3181:3000"]
+    environment:
+      <<: *langfuse
+      NEXTAUTH_URL: http://localhost:3181
+      NEXTAUTH_SECRET: ${LANGFUSE_AUTH_SECRET}
+      LANGFUSE_INIT_ORG_ID: custodian
+      LANGFUSE_INIT_ORG_NAME: Custodian
+      LANGFUSE_INIT_PROJECT_ID: payable
+      LANGFUSE_INIT_PROJECT_NAME: Accounts payable
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
+      LANGFUSE_INIT_USER_EMAIL: auditor@example.invalid
+      LANGFUSE_INIT_USER_NAME: Audit
+      LANGFUSE_INIT_USER_PASSWORD: ${DEMO_AUDITOR}
+    depends_on: [langfuse-worker]
+volumes: {metrics: {}, dashboards: {}, traces: {}}

@@ -1,0 +1,50 @@
+services:
+  api:
+    networks: [default, documents]
+    environment:
+      INVOICE_MODE: extraction
+      OCR_URL: http://ocr:8000
+      LITELLM_URL: http://litellm:4000/v1
+      LITELLM_KEY: ${LITELLM_KEY}
+      PRESIDIO_ANALYZER: http://presidio-analyzer:3000
+      PRESIDIO_ANONYMIZER: http://presidio-anonymizer:3000
+    depends_on:
+      ocr: {condition: service_started}
+      litellm: {condition: service_healthy}
+      presidio-analyzer: {condition: service_healthy}
+      presidio-anonymizer: {condition: service_healthy}
+  litellm:
+    profiles: [models]
+    image: ghcr.io/berriai/litellm:main-stable
+    volumes: [./infra/litellm.yaml:/etc/litellm.yaml:ro]
+    command: [--config,/etc/litellm.yaml,--port,"4000"]
+    environment:
+      LITELLM_KEY: ${LITELLM_KEY}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?Set an OpenAI API key}
+      GROQ_API_KEY: ${GROQ_API_KEY:?Set a Groq API key}
+      OPENAI_MODEL: ${OPENAI_MODEL:-openai/gpt-4o-mini}
+      GROQ_MODEL: openai/${GROQ_MODEL:-openai/gpt-oss-20b}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+  presidio-analyzer:
+    profiles: [models]
+    image: mcr.microsoft.com/presidio-analyzer:latest
+  presidio-anonymizer:
+    profiles: [models]
+    image: mcr.microsoft.com/presidio-anonymizer:latest
+  evaluator:
+    profiles: [evaluation]
+    image: custodian-evaluator:local
+    build: {context: ., target: evaluator}
+    command: [python, -m, tooling.evaluate, --hosted, --deepeval, --report, /reports/hosted.json]
+    networks: [default, documents]
+    environment:
+      LITELLM_URL: http://litellm:4000/v1
+      LITELLM_KEY: ${LITELLM_KEY}
+      OCR_URL: http://ocr:8000
+      PRESIDIO_ANALYZER: http://presidio-analyzer:3000
+      PRESIDIO_ANONYMIZER: http://presidio-anonymizer:3000
+    volumes: [./examples:/app/examples:ro, ./evaluation:/reports]

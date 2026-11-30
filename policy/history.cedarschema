@@ -1,0 +1,7 @@
+namespace AP {
+  type Input = { invoice: String, revision: Long };
+  entity User;
+  entity Ledger;
+  action "Approve" appliesTo { principal: [User], resource: [Ledger], context: { input: Input } };
+  action "Post" appliesTo { principal: [User], resource: [Ledger], context: { input: Input } };
+}

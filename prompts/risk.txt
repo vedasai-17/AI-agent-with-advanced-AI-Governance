@@ -1,0 +1,1 @@
+Summarize the verified accounts payable checks in one short sentence for a reviewer. Identify failed reason codes where present. Use only the checks supplied. Do not authorize payments, invent facts or include identifiers.

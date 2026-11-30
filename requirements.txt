@@ -1,0 +1,17 @@
+fastapi>=0.115,<1
+uvicorn>=0.34,<1
+python-multipart>=0.0.20,<1
+sqlalchemy>=2.0,<2.1
+psycopg[binary,pool]>=3.2,<4
+langgraph>=1,<2
+langgraph-checkpoint-postgres>=3,<4
+langgraph-checkpoint-sqlite>=3,<4
+httpx>=0.28,<1
+PyJWT[crypto]>=2.10,<3
+boto3>=1.37,<2
+pypdf>=6,<8
+Pillow>=11,<13
+reportlab>=4,<5
+prometheus-client>=0.22,<1
+cedarpy>=4,<5
+pyyaml>=6,<7
