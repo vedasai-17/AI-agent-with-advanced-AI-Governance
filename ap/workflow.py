@@ -46,17 +46,17 @@ def extract(state):
         else:
             pages = documents.pages_for(storage.read(digest))
             fields, evidence = documents.parse(pages)
-    except Exception:
+    except Exception as exc:
         if orchestrated():
-            return provider_error(state, "document_reader")
+            return provider_error(state, "document_reader", exc)
         fields, evidence = {"ambiguous": True}, {}
     try:
         if orchestrated() and (not fields.get("amount") or fields.get("ambiguous")):
             meta = {"provider": "local", "model": "label-reader", "prompt": "1"}
         else:
             meta = models.extract(fields, evidence, run)
-    except Exception:
-        return provider_error(state, "extraction")
+    except Exception as exc:
+        return provider_error(state, "extraction", exc)
     with transaction() as s:
         inv = current(s, state)
         if not inv or inv.status != "received":
@@ -75,12 +75,13 @@ def extract(state):
     return {"status": "extracted"}
 
 
-def provider_error(state, agent):
+def provider_error(state, agent, error=None):
     with transaction() as s:
         inv = current(s, state)
         if inv and inv.status in ("received", "extracted", "verified"):
             inv.status = "provider_error"
-            event(s, inv.id, agent, "provider_unavailable", revision=inv.revision)
+            event(s, inv.id, agent, "provider_unavailable", revision=inv.revision,
+                  failure_type=type(error).__name__ if error else "Unavailable")
     return {"status": "provider_error"}
 
 

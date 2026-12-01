@@ -1,0 +1,1283 @@
+{
+  "schema": 7,
+  "mode": "hosted",
+  "policy": "reconciliation-v1-ap-v1-2992d744ad",
+  "corpus_sha256": "c8055ee71482c7d8f949bed51380b884449e58e63d84a01a8e080d3f3fd22de8",
+  "created_at": "2026-12-01T07:07:11.814625+00:00",
+  "prompts": {
+    "extraction": {
+      "version": "1",
+      "sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+      "provider": "Gemini"
+    },
+    "risk": {
+      "version": "1",
+      "sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+      "provider": "Gemini"
+    }
+  },
+  "configured_model": "gemini-3.1-flash-lite",
+  "privacy": {
+    "provider_requests": 67,
+    "leaks": 0
+  },
+  "deepeval": {
+    "enabled": true,
+    "metric": "ExactMatchMetric",
+    "passed": false
+  },
+  "cases": [
+    {
+      "file": "01-INV-7000.pdf",
+      "actual": "review",
+      "risk": "low",
+      "reasons": [
+        "INDEPENDENT_APPROVAL_REQUIRED"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-101",
+        "number": "INV-7000",
+        "currency": "INR",
+        "amount": 1840000
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 16187,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 1014
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "02-INV-7001.png",
+      "actual": "review",
+      "risk": "medium",
+      "reasons": [
+        "APPROVAL_LIMIT"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-102",
+        "number": "INV-7001",
+        "currency": "INR",
+        "amount": 2840000
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 1064,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 1637
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "03-INV-7002.pdf",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "BENEFICIARY_MISMATCH"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-103",
+        "number": "INV-7002",
+        "currency": "INR",
+        "amount": 1840346
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 9054,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 7931
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "04-INV-7003.pdf",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "HISTORICAL_DUPLICATE"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-101",
+        "number": "INV-7003",
+        "currency": "INR",
+        "amount": 1840519
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 1102,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 588
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "05-INV-7004.png",
+      "actual": "needs_fields",
+      "risk": "unassessed",
+      "reasons": [
+        "MISSING_FIELDS",
+        "UNCERTAIN_DOCUMENT"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-102",
+        "number": "INV-7004",
+        "currency": "INR",
+        "amount": null
+      },
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        }
+      },
+      "summary_present": false
+    },
+    {
+      "file": "06-INV-7005.pdf",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "AMOUNT_MISMATCH"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-103",
+        "number": "INV-7005",
+        "currency": "INR",
+        "amount": 2040865
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 4182,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 1012
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "07-INV-7006.pdf",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "CURRENCY_MISMATCH"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-101",
+        "number": "INV-7006",
+        "currency": "USD",
+        "amount": 1841038
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 1341,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 1317
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "08-INV-7007.png",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "RECEIPT_MISSING"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-102",
+        "number": "INV-7007",
+        "currency": "INR",
+        "amount": 1841211
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 3886,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 919
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "09-INV-7008.pdf",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "LINE_TOTAL_MISMATCH"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-103",
+        "number": "INV-7008",
+        "currency": "INR",
+        "amount": 1841384
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 6135,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 5709
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "10-INV-7009.pdf",
+      "actual": "review",
+      "risk": "low",
+      "reasons": [
+        "INDEPENDENT_APPROVAL_REQUIRED"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-101",
+        "number": "INV-7009",
+        "currency": "INR",
+        "amount": 2500000
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 26213,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 1491
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "11-INV-7010.png",
+      "actual": "review",
+      "risk": "low",
+      "reasons": [
+        "INDEPENDENT_APPROVAL_REQUIRED"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-102",
+        "number": "INV-7010",
+        "currency": "INR",
+        "amount": 1841730
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 5079,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 1261
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "12-INV-7011.pdf",
+      "actual": "review",
+      "risk": "medium",
+      "reasons": [
+        "APPROVAL_LIMIT"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-103",
+        "number": "INV-7011",
+        "currency": "INR",
+        "amount": 2840000
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 1286,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 1172
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "13-INV-7012.pdf",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "BENEFICIARY_MISMATCH"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-101",
+        "number": "INV-7012",
+        "currency": "INR",
+        "amount": 1842076
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 3119,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 1009
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "14-INV-7013.png",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "HISTORICAL_DUPLICATE"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-102",
+        "number": "INV-7013",
+        "currency": "INR",
+        "amount": 1842249
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 1077,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 953
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "15-INV-7014.png",
+      "actual": "needs_fields",
+      "risk": "unassessed",
+      "reasons": [
+        "MISSING_FIELDS",
+        "UNCERTAIN_DOCUMENT"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-103",
+        "number": "INV-7014",
+        "currency": "INR",
+        "amount": null
+      },
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        }
+      },
+      "summary_present": false
+    },
+    {
+      "file": "16-INV-7015.pdf",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "AMOUNT_MISMATCH"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-101",
+        "number": "INV-7015",
+        "currency": "INR",
+        "amount": 2042595
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 2094,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 864
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "17-INV-7016.png",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "CURRENCY_MISMATCH"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-102",
+        "number": "INV-7016",
+        "currency": "USD",
+        "amount": 1842768
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 1511,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 1258
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "18-INV-7017.pdf",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "RECEIPT_MISSING"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-103",
+        "number": "INV-7017",
+        "currency": "INR",
+        "amount": 1842941
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 3422,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 776
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "19-INV-7018.pdf",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "LINE_TOTAL_MISMATCH"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-101",
+        "number": "INV-7018",
+        "currency": "INR",
+        "amount": 1843114
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 1203,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 1087
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "20-INV-7019.png",
+      "actual": "review",
+      "risk": "low",
+      "reasons": [
+        "INDEPENDENT_APPROVAL_REQUIRED"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-102",
+        "number": "INV-7019",
+        "currency": "INR",
+        "amount": 2500000
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 39126,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 1596
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "21-INV-7020.pdf",
+      "actual": "review",
+      "risk": "low",
+      "reasons": [
+        "INDEPENDENT_APPROVAL_REQUIRED"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-103",
+        "number": "INV-7020",
+        "currency": "INR",
+        "amount": 1843460
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 1580,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 1174
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "22-INV-7021.pdf",
+      "actual": "review",
+      "risk": "medium",
+      "reasons": [
+        "APPROVAL_LIMIT"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-101",
+        "number": "INV-7021",
+        "currency": "INR",
+        "amount": 2840000
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 2936,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 1105
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "23-INV-7022.png",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "BENEFICIARY_MISMATCH"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-102",
+        "number": "INV-7022",
+        "currency": "INR",
+        "amount": 1843806
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 1661,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 1349
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "24-INV-7023.pdf",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "HISTORICAL_DUPLICATE"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-103",
+        "number": "INV-7023",
+        "currency": "INR",
+        "amount": 1843979
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 2003,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 11714
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "25-INV-7024.png",
+      "actual": "needs_fields",
+      "risk": "unassessed",
+      "reasons": [
+        "MISSING_FIELDS",
+        "UNCERTAIN_DOCUMENT"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-101",
+        "number": "INV-7024",
+        "currency": "INR",
+        "amount": null
+      },
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        }
+      },
+      "summary_present": false
+    },
+    {
+      "file": "26-INV-7025.png",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "AMOUNT_MISMATCH"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-102",
+        "number": "INV-7025",
+        "currency": "INR",
+        "amount": 2044325
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 11184,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 7700
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "27-INV-7026.pdf",
+      "actual": "provider_error",
+      "risk": "unassessed",
+      "reasons": [],
+      "ledger": null,
+      "fields": {
+        "vendor": null,
+        "number": null,
+        "currency": null,
+        "amount": null
+      },
+      "models": {},
+      "summary_present": false
+    },
+    {
+      "file": "28-INV-7027.pdf",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "RECEIPT_MISSING"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-101",
+        "number": "INV-7027",
+        "currency": "INR",
+        "amount": 1844671
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 26665,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 6468
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "29-INV-7028.png",
+      "actual": "provider_error",
+      "risk": "unassessed",
+      "reasons": [],
+      "ledger": null,
+      "fields": {
+        "vendor": null,
+        "number": null,
+        "currency": null,
+        "amount": null
+      },
+      "models": {},
+      "summary_present": false
+    },
+    {
+      "file": "30-INV-7029.pdf",
+      "actual": "review",
+      "risk": "low",
+      "reasons": [
+        "INDEPENDENT_APPROVAL_REQUIRED"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-103",
+        "number": "INV-7029",
+        "currency": "INR",
+        "amount": 2500000
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 18669,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 31383
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "31-INV-7030.pdf",
+      "actual": "review",
+      "risk": "low",
+      "reasons": [
+        "INDEPENDENT_APPROVAL_REQUIRED"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-101",
+        "number": "INV-7030",
+        "currency": "INR",
+        "amount": 1845190
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 39962,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 6988
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "32-INV-7031.png",
+      "actual": "review",
+      "risk": "medium",
+      "reasons": [
+        "APPROVAL_LIMIT"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-102",
+        "number": "INV-7031",
+        "currency": "INR",
+        "amount": 2840000
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 5499,
+          "mismatches": []
+        }
+      },
+      "summary_present": false
+    },
+    {
+      "file": "33-INV-7032.pdf",
+      "actual": "provider_error",
+      "risk": "unassessed",
+      "reasons": [],
+      "ledger": null,
+      "fields": {
+        "vendor": null,
+        "number": null,
+        "currency": null,
+        "amount": null
+      },
+      "models": {},
+      "summary_present": false
+    },
+    {
+      "file": "34-INV-7033.pdf",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "HISTORICAL_DUPLICATE"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-101",
+        "number": "INV-7033",
+        "currency": "INR",
+        "amount": 1845709
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 32906,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 5513
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "35-INV-7034.png",
+      "actual": "needs_fields",
+      "risk": "unassessed",
+      "reasons": [
+        "MISSING_FIELDS",
+        "UNCERTAIN_DOCUMENT"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-102",
+        "number": "INV-7034",
+        "currency": "INR",
+        "amount": null
+      },
+      "models": {
+        "extraction": {
+          "provider": "local",
+          "model": "label-reader",
+          "prompt": "1"
+        }
+      },
+      "summary_present": false
+    },
+    {
+      "file": "36-INV-7035.pdf",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "AMOUNT_MISMATCH"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-103",
+        "number": "INV-7035",
+        "currency": "INR",
+        "amount": 2046055
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 4220,
+          "mismatches": []
+        },
+        "risk": {
+          "provider": "Gemini",
+          "model": "ap-risk",
+          "alias": "ap-risk",
+          "prompt": "1",
+          "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+          "latency_ms": 4201
+        }
+      },
+      "summary_present": true
+    },
+    {
+      "file": "37-INV-7036.pdf",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "CURRENCY_MISMATCH"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-101",
+        "number": "INV-7036",
+        "currency": "USD",
+        "amount": 1846228
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 26579,
+          "mismatches": []
+        }
+      },
+      "summary_present": false
+    },
+    {
+      "file": "38-INV-7037.png",
+      "actual": "held",
+      "risk": "high",
+      "reasons": [
+        "RECEIPT_MISSING"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-102",
+        "number": "INV-7037",
+        "currency": "INR",
+        "amount": 1846401
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "1",
+          "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+          "latency_ms": 28505,
+          "mismatches": []
+        }
+      },
+      "summary_present": false
+    },
+    {
+      "file": "39-INV-7038.pdf",
+      "actual": "provider_error",
+      "risk": "unassessed",
+      "reasons": [],
+      "ledger": null,
+      "fields": {
+        "vendor": null,
+        "number": null,
+        "currency": null,
+        "amount": null
+      },
+      "models": {},
+      "summary_present": false
+    },
+    {
+      "file": "40-INV-7039.pdf",
+      "actual": "provider_error",
+      "risk": "unassessed",
+      "reasons": [],
+      "ledger": null,
+      "fields": {
+        "vendor": null,
+        "number": null,
+        "currency": null,
+        "amount": null
+      },
+      "models": {},
+      "summary_present": false
+    }
+  ],
+  "scores": {
+    "complete": true,
+    "documents": 40,
+    "legible": 36,
+    "exact_match": {
+      "vendor": 0.8611,
+      "number": 0.8611,
+      "currency": 0.8611,
+      "amount": 0.8611
+    },
+    "correct_route": 35,
+    "correct_risk": 35,
+    "correct_reason": 35,
+    "automatic_postings": 0,
+    "errors": 0,
+    "passed": false
+  },
+  "passed": false,
+  "mlflow_run_id": "fa2b47c696bb46efa44c9b2943c4539d",
+  "signature": "ccf5337a87e5e4e01361148719ca5228d4f0d51b89651084919d6429af6c95da"
+}

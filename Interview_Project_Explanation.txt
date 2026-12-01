@@ -157,7 +157,7 @@ What are the current limitations?
   "The demo uses synthetic INR invoices, a small set of layouts, and one payment
   per purchase order. Phase 6 adds human and service identities, tool scopes,
   and policy enforcement. It uses local password login and single-host UID
-  attestation. Data/model lifecycle and full operations remain future phases."
+  attestation. Phase 7 adds data/model lifecycle gates. Full operations remain a future phase."
 
 
 PROJECT FILES TO REVIEW
@@ -216,7 +216,7 @@ What would change before a production deployment?
   "This is a single-host sandbox. Its Keycloak password grant and SPIRE UID
   selectors demonstrate the identity flow. Production would use browser
   authorization-code login, deployment-specific workload attestation and TLS,
-  and stronger secret delivery. Phases 7 and 8 still need separate approval."
+  and stronger secret delivery. Phase 8 still needs separate approval."
 
 Phase 6 files:
   ap/runtime.py                  Fixed workflow tool permissions
@@ -229,3 +229,69 @@ Phase 6 files:
   tooling/verify_governance.py    Live Phase 6 acceptance
   tests/test_phase6.py            Identity, tool and fail-closed regressions
   docs/phase6-verification.json   Sanitized evidence from the live run
+
+
+PHASE 7: EXPLAINING DATA AND MODEL GOVERNANCE
+
+What stops bad reference data entering the system?
+  "The loader validates the complete batch with Great Expectations before
+  opening a write transaction. It checks vendor and order identities,
+  beneficiaries, amounts, required values and duplicate keys. A malformed vendor
+  rejects the batch with no partial inserts. The accepted batch's digest and
+  validator version become an audit event."
+
+What does data lineage mean in this project?
+  "OpenMetadata catalogs the physical tables, owners and restricted columns.
+  Ledger amount maps to invoices.fields.amount; beneficiary maps to the vendor
+  record. For a real sandbox payment, I can also follow its invoice revision,
+  original digest and field evidence. The catalog stores schema information;
+  invoice contents remain in the app's storage."
+
+How do you release a prompt safely?
+  "I register an immutable candidate in MLflow without changing the approved
+  version. The evaluator pins extraction and summary versions and runs the
+  labeled held-out corpus in an isolated database. It checks fields, routes,
+  risks and reasons with exact comparisons and DeepEval. It signs the report
+  and logs the certificate to MLflow. The promotion command verifies that
+  evidence before moving the approved alias."
+
+Why check model-disagreement flags?
+  "The backend preserves the source-supported amount when the model returns
+  a wrong amount. Evaluating only the final field would hide that model error.
+  My evaluator treats a disagreement as a failed extraction field."
+
+How do you prove that a bad prompt stays out of the application?
+  "The negative-control prompt deliberately returns a total of one paise.
+  Evaluation detects that error and promotion rejects its report. I verify
+  that the approved aliases still point to the previous release. The runtime
+  also checks that the approved prompt was certified for its provider/model
+  configuration."
+
+Is DeepEval choosing whether to pay?
+  "No. DeepEval is an offline exact-match evaluation tool in this phase.
+  Business checks and independent human approval control posting. The
+  evaluation database has no production ledger credentials."
+
+What limitations do you explain?
+  "The corpus is synthetic and small. Signing assumes a trusted local operator
+  protects the evaluation key and registry. The catalog uses local demo
+  authentication. Phase 8's dashboards, traces and alerting are still pending."
+
+
+PHASE 7 VERIFIED RESULTS
+------------------------
+The regression run passed 68 tests. Hosted Gemini certification covered 40
+held-out invoices with 100% exact match for vendor, invoice number, currency
+and total on the 36 legible records. Route, risk band and reason matched for
+all 40. There were no automatic postings or outbound sensitive-identifier
+leaks. Signed recovery retained valid evidence and retried infrastructure
+failures caused by provider outages.
+
+Live acceptance rejected a deliberately wrong-total prompt while both
+approved aliases remained on version 1. It rejected a malformed vendor with
+no database changes, read catalog owners and restricted column tags back,
+verified four ledger lineage edges, and traced a new independently approved
+payment to its original document and certified prompt versions. Evidence is
+in docs/phase7-verification.json and evaluation/phase7-approved.json.
+
+Phase 8 remains pending and its services are excluded from the Phase 7 profile.

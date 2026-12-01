@@ -1,0 +1,67 @@
+x-lifecycle: &lifecycle
+  image: custodian-lifecycle:local
+  build: {context: ., target: lifecycle}
+services:
+  migrate:
+    <<: *lifecycle
+    environment:
+      GX_VALIDATE_SEED: "1"
+      GX_ANALYTICS_ENABLED: "false"
+  api:
+    <<: *lifecycle
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_ENABLE_ASYNC_LOGGING: "false"
+    depends_on:
+      mlflow: {condition: service_healthy}
+  mlflow:
+    <<: *lifecycle
+    profiles: [lifecycle]
+    command: [mlflow, server, --host, "0.0.0.0", --port, "5000", --workers, "1", --allowed-hosts, "mlflow:5000,localhost:5157,127.0.0.1:5157", --backend-store-uri, "postgresql+psycopg://ap_mlflow:${MLFLOW_DB_PASSWORD}@postgres/mlflow", --serve-artifacts, --artifacts-destination, /artifacts]
+    ports: ["127.0.0.1:5157:5000"]
+    environment:
+      MLFLOW_DISABLE_TELEMETRY: "true"
+      MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
+      MLFLOW_SERVER_JOB_ENABLE_PERIODIC_TASKS: "false"
+      MLFLOW_DISABLE_AGENT_HINT: "1"
+    volumes: [prompt-artifacts:/artifacts]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      artifact-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=4)"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+  artifact-init:
+    profiles: [lifecycle]
+    image: postgres:16-alpine
+    user: "0:0"
+    entrypoint: [chown, "10001:10001", /artifacts]
+    volumes: [prompt-artifacts:/artifacts]
+  lifecycle-evaluator:
+    profiles: [certification]
+    image: custodian-lifecycle-evaluator:local
+    build: {context: ., target: lifecycle-evaluator}
+    command: [python, -m, tooling.evaluate, --hosted, --deepeval, --report, /reports/phase7-approved.json]
+    networks: [default, documents]
+    environment:
+      LITELLM_URL: http://litellm:4000/v1
+      LITELLM_KEY: ${LITELLM_KEY}
+      HOSTED_MODEL_PROVIDER: gemini
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      OCR_URL: http://ocr:8000
+      PRESIDIO_ANALYZER: http://presidio-analyzer:3000
+      PRESIDIO_ANONYMIZER: http://presidio-anonymizer:3000
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      EVALUATION_SIGNING_KEY: ${EVALUATION_SIGNING_KEY:?Run tooling.bootstrap}
+      EVAL_EXTRACTION_VERSION: ${EVAL_EXTRACTION_VERSION:-1}
+      EVAL_RISK_VERSION: ${EVAL_RISK_VERSION:-1}
+      GX_VALIDATE_SEED: "1"
+      GX_ANALYTICS_ENABLED: "false"
+      DEEPEVAL_TELEMETRY_OPT_OUT: "YES"
+      DEEPEVAL_UPDATE_WARNING_OPT_OUT: "YES"
+      MLFLOW_DISABLE_TELEMETRY: "true"
+    volumes: [./examples:/app/examples:ro, ./evaluation:/reports]
+volumes:
+  prompt-artifacts: {}

@@ -1,0 +1,84 @@
+{
+  "verified_at": "2026-12-01T09:05:49.813605+00:00",
+  "phase": 7,
+  "quality": {
+    "engine": "Great Expectations",
+    "version": "1.25.0",
+    "checks_passed": 24,
+    "vendors": 3,
+    "orders": 50,
+    "batch_sha256": "05fce43ed76a0b8a9a65d3108d7d4755f6f4f8ebb7d024c230bcfbbdc42f69b9"
+  },
+  "catalog": {
+    "tables": 8,
+    "ledger_lineage_edges": 4,
+    "sensitivity_tag": "PayableSensitivity.Restricted",
+    "owner": "admin"
+  },
+  "payment_lineage": {
+    "reference": "PAY-856439C5F43C4236",
+    "invoice": "227ae65755b24581b930d6eb1d7d8f38",
+    "revision": 1,
+    "document_sha256": "127348442760e5f92e460cc740d0fb6483fc3a688cd58c20da58ac0ae601ab05",
+    "vendor": "V-101",
+    "purchase_order": "PO-7030",
+    "amount_evidence": [
+      {
+        "page": 1
+      }
+    ],
+    "source_columns": {
+      "amount": "CustodianAP.custodian.public.invoices.fields.amount",
+      "beneficiary": "CustodianAP.custodian.public.vendors.beneficiary"
+    },
+    "models": {
+      "extraction": {
+        "provider": "Gemini",
+        "model": "gemini-3.1-flash-lite",
+        "configured_model": "gemini-3.1-flash-lite",
+        "gateway_model": "ap-extract",
+        "alias": "ap-extract",
+        "prompt": "1",
+        "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+        "latency_ms": 16483,
+        "mismatches": []
+      },
+      "risk": {
+        "provider": "Gemini",
+        "model": "gemini-3.1-flash-lite",
+        "configured_model": "gemini-3.1-flash-lite",
+        "gateway_model": "ap-risk",
+        "alias": "ap-risk",
+        "prompt": "1",
+        "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+        "latency_ms": 2565
+      }
+    },
+    "approved_by": "13950bdc-ba4c-4158-8461-efc392c42b25"
+  },
+  "approved_versions": {
+    "extraction": "1",
+    "risk": "1"
+  },
+  "rejected_extraction_version": "3",
+  "rejected_cases_run": 1,
+  "approved_aliases_preserved": true,
+  "hosted_scores": {
+    "complete": true,
+    "documents": 40,
+    "legible": 36,
+    "exact_match": {
+      "vendor": 1.0,
+      "number": 1.0,
+      "currency": 1.0,
+      "amount": 1.0
+    },
+    "correct_route": 40,
+    "correct_risk": 40,
+    "correct_reason": 40,
+    "automatic_postings": 0,
+    "errors": 0,
+    "passed": true
+  },
+  "phase8_services_enabled": false
+}

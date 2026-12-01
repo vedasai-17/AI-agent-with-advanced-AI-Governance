@@ -30,6 +30,16 @@ def hosted_provider(agent):
     return "OpenAI" if agent == "extraction" else "Groq"
 
 
+def configured_model(agent):
+    if hosted_provider(agent) == "Gemini":
+        return os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
+    return (
+        os.getenv("OPENAI_MODEL", "openai/gpt-4o-mini")
+        if agent == "extraction"
+        else os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+    )
+
+
 def prompt(agent):
     if os.getenv("MLFLOW_TRACKING_URI"):
         import mlflow
@@ -41,7 +51,19 @@ def prompt(agent):
             if candidate
             else f"prompts:/ap-{agent}@approved"
         )
-        entry = mlflow.genai.load_prompt(uri, allow_missing=False)
+        entry = mlflow.genai.load_prompt(
+            uri,
+            allow_missing=False,
+            cache_ttl_seconds=3600 if candidate else 0,
+            link_to_model=False,
+        )
+        if not candidate and (
+            entry.tags.get("approved_model") != configured_model(agent)
+            or entry.tags.get("approved_provider") != hosted_provider(agent)
+        ):
+            raise ValueError(
+                "Approved prompt was not certified for the configured provider and model"
+            )
         return entry.template, str(entry.version)
     value = (ROOT / "prompts" / (agent + ".txt")).read_text(encoding="utf-8")
     return value, hashlib.sha256(value.encode()).hexdigest()[:12]
@@ -121,9 +143,14 @@ def call(agent, body, run):
         raise
     meta = dict(
         provider=provider,
-        model=output.get("model", alias),
+        model=output.get("model", alias)
+        if output.get("model", alias) != alias
+        else configured_model(agent),
+        configured_model=configured_model(agent),
+        gateway_model=output.get("model", alias),
         alias=alias,
         prompt=version,
+        prompt_sha256=hashlib.sha256(template.encode()).hexdigest(),
         latency_ms=round((time.monotonic() - start) * 1000),
     )
     if os.getenv("LANGFUSE_PUBLIC_KEY"):

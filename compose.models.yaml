@@ -16,6 +16,7 @@ services:
   litellm:
     profiles: [models]
     image: ghcr.io/berriai/litellm:main-stable
+    dns: ["${MODEL_DNS_PRIMARY:-1.1.1.1}", "${MODEL_DNS_SECONDARY:-8.8.8.8}"]
     volumes: [./infra/litellm.yaml:/etc/litellm.yaml:ro]
     command: [--config,/etc/litellm.yaml,--port,"4000"]
     environment:

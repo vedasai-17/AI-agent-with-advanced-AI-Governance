@@ -12,7 +12,7 @@ The console accepts PDFs and scans. The backend extracts their fields, checks th
 
 ![Custodian invoice detail showing extracted fields, masked beneficiary evidence, and an independent approval status](docs/images/phase3-invoice.png)
 
-Phases 1–6 are implemented. Phase 6 adds Keycloak roles, SPIRE workload identity, Infisical secrets, Cedar authorization, scoped agent tools, and a live Dogwood approval-history gate. Phases 7 and 8 remain pending. Follow the [architecture and implementation plan](plan.md) for the full design.
+Phases 1–7 cover intake, persistent agents, runtime governance, and data/model lifecycle controls. Phase 7 adds batch validation, an OpenMetadata catalog, and certified MLflow prompt releases. Phase 8 remains pending. Follow the [architecture and implementation plan](plan.md) for the full design.
 
 ## Features
 
@@ -36,9 +36,10 @@ Phases 1–6 are implemented. Phase 6 adds Keycloak roles, SPIRE workload identi
 | Invoice extraction | pypdf, Poppler, Tesseract, Pillow |
 | Hosted model integration | Presidio, LiteLLM, OpenAI GPT-4o mini and Groq GPT-OSS 20B, or Gemini 3.1 Flash-Lite |
 | Workflow and governance | LangGraph, Keycloak, SPIRE, Infisical, Cedar, Dogwood |
+| Data and model lifecycle | Great Expectations 1.25, OpenMetadata 2.1.1, MLflow 3.18, DeepEval 4.3.6 |
 | Local deployment and testing | Docker Compose, unittest, FastAPI TestClient |
 
-Later phases cover Great Expectations, OpenMetadata, MLflow, DeepEval, Langfuse, Prometheus, and Grafana. Their planned roles and acceptance checks are in [plan.md](plan.md).
+Phase 8 will add the full Langfuse, Prometheus and Grafana operations demonstration. Architecture and acceptance checks are in [plan.md](plan.md).
 
 ## Run locally
 
@@ -54,7 +55,42 @@ py -3.13 -m venv .venv
 
 Bootstrap generates local credentials in the ignored `.env`. The clerk, approver, auditor, and operator passwords are the corresponding `DEMO_*` values.
 
-For the current demo, start [Phase 6 governance](#run-phase-6-governance) after setup.
+For the current demo, start [Phase 7 lifecycle governance](#run-phase-7-lifecycle-governance) after setup.
+
+### Run Phase 7 lifecycle governance
+
+Phase 7 upgrades the existing `custodian-phase6` Docker project and retains its invoices, identities, ledger and volumes. It adds lifecycle services without the Phase 8 observability overlay.
+
+```powershell
+.\.venv\Scripts\python -m pip install -r requirements-phase7.txt
+.\.venv\Scripts\python -m tooling.phase7 --check
+.\.venv\Scripts\python -m tooling.phase7 --models
+```
+
+Set `GEMINI_API_KEY` in the ignored `.env` before the hosted run. The launcher reads it through the Phase 6 vault integration. LiteLLM uses container-specific DNS servers to avoid the observed Docker Desktop forwarding failures; override `MODEL_DNS_PRIMARY` and `MODEL_DNS_SECONDARY` when your network requires other resolvers. First startup registers candidates, evaluates 40 synthetic invoices using Gemini, DeepEval and exact checks, then sets `approved` aliases only after passing certification. Later starts reuse approved releases. Omit `--models` to run local extraction and the catalog without calling Gemini; local-only reports cannot approve hosted prompts. `--no-build` reuses existing images.
+
+| Interface | Local URL | Account |
+| --- | --- | --- |
+| Finance console | http://localhost:3106 | `clerk`, `approver`, `auditor`, `operator`; corresponding `.env` passwords |
+| API documentation | http://localhost:8106/docs | Same finance roles |
+| MLflow prompt registry | http://localhost:5157 | Local operator interface |
+| OpenMetadata catalog | http://localhost:18585 | Local catalog administrator `admin@open-metadata.org`, upstream demo password `admin` |
+
+The catalog uses port 18585 because Windows reserved port 8585 on the development machine. It runs the pinned OpenMetadata 2.1.1 server with its matching PostgreSQL and Elasticsearch release; Airflow is omitted because publication uses the REST API. Services bind their browser ports to loopback. The catalog login is separate from the finance app's Keycloak accounts. This remains a local learning deployment.
+
+Reference loading now validates vendor identities, beneficiary format, required columns, order uniqueness, vendor references and integer paise amounts with Great Expectations **before any writes**. A successful batch records counts, validator version and a SHA-256 digest. Rejected data and beneficiary values are excluded from validation logs.
+
+MLflow stores immutable extraction and summary prompt versions. Evaluation pins both versions, checks current independent-approval routes and exact critical fields, and records outbound privacy checks. Reports are signed with the generated `EVALUATION_SIGNING_KEY` in `.env` and linked to an MLflow run. Promotion rechecks signature, corpus, policy, coverage, template hashes and model metadata. The runtime accepts only the approved provider/model configuration. A deliberately wrong-total candidate must fail while the previous approved alias remains active.
+
+```powershell
+.\.venv\Scripts\python -m unittest tests.test_phase7 -v
+.\.venv\Scripts\python -m tooling.evaluate --deepeval --report evaluation/phase7-local.json
+.\.venv\Scripts\python -m tooling.verify_lifecycle
+```
+
+The live verifier creates a negative-control prompt version, evaluates it in isolation and verifies that promotion is denied. It also checks malformed-vendor rejection without writes, catalog ownership, restricted beneficiary labels, nested amount lineage, and a real sandbox payment's source evidence. Its reports are `evaluation/phase7-approved.json`, `evaluation/phase7-rejected.json` and `docs/phase7-verification.json`. Provider failures get bounded infrastructure retries; model disagreements are never retried to obtain a better answer. For an interrupted full run, add `--resume /reports/phase7-provider-outage.json` to the evaluator command. Resume verifies the signature, corpus, candidates, model and policy, reuses signed case evidence, and reruns only infrastructure failures. DeepEval and exact scores are recomputed across all cases; an old wrong answer remains a failure. `--limit N` is diagnostic only and cannot produce a promotable certificate.
+
+To propose a prompt change, register it with `python -m tooling.registry register extraction --file path/to/candidate.txt` after setting `MLFLOW_TRACKING_URI=http://127.0.0.1:5157`. Evaluate both pinned candidates through the `lifecycle-evaluator` service by setting `EVAL_EXTRACTION_VERSION` and `EVAL_RISK_VERSION`. Promote with `python -m tooling.registry promote extraction --version N --report evaluation/phase7-approved.json`. A changed model also requires certification. Keep the signing key and private credentials local.
 
 ### Run Phase 6 governance
 
@@ -207,10 +243,12 @@ The Phase 5 regression run passed 36 tests across document intake, reconciliatio
 
 The Phase 6 regression run passed 54 tests, including signed-token rejection, tool denial, and fail-closed temporal-policy checks. Live Docker checks cover all four Keycloak roles, denied self-approval, a denied ledger caller, a fresh SPIRE-authenticated posting, a stale approval after editing, a freeze, OCR isolation, database privilege separation, and read-only Infisical access. Real Gemini extraction and summary calls also passed through the vault-configured LiteLLM gateway. See [the recorded live checks](docs/phase6-verification.json).
 
-Run the Phase 2–6 acceptance checks locally. Scan tests need Tesseract and Poppler on PATH. On Windows, `tesserocr` with English `eng.traineddata` in `.local` also supports scan tests.
+The Phase 7 regression run passed **68 tests**. On 40 held-out synthetic invoices, live Gemini certification matched all routes, risk bands and reason codes, and reached 100% exact match for each critical field on the 36 legible documents. No automatic posting or outbound sensitive-identifier leak was recorded. Provider outages were retained as failed reports; signed recovery reran infrastructure failures without retrying wrong model answers. [Certified evaluation](evaluation/phase7-approved.json) · [Observed outage](evaluation/phase7-provider-outage.json) · [Recovery](evaluation/phase7-recovery.json). The live acceptance also rejected the wrong-total candidate without changing either approved alias, rejected a malformed vendor without writes, verified catalog tags/lineage, and posted one independently approved invoice using the certified prompts. [Live verification](docs/phase7-verification.json).
+
+Run the Phase 2–7 acceptance checks locally after installing `requirements-phase7.txt`. Scan tests need Tesseract and Poppler on PATH. On Windows, `tesserocr` with English `eng.traineddata` in `.local` also supports scan tests.
 
 ```powershell
-.\.venv\Scripts\python -m unittest tests.test_phase2 tests.test_phase3 tests.test_phase4 tests.test_phase5 tests.test_phase6 tests.test_gateways -v
+.\.venv\Scripts\python -m unittest tests.test_phase2 tests.test_phase3 tests.test_phase4 tests.test_phase5 tests.test_phase6 tests.test_phase7 tests.test_gateways -v
 .\.venv\Scripts\python -m tooling.evaluate_extraction
 .\.venv\Scripts\python -m tooling.evaluate_reconciliation
 ```
@@ -241,8 +279,7 @@ Interview_Project_Explanation.txt  Spoken walkthrough and interview questions
 
 ## Future work
 
-- Phase 7, pending permission, adds data lineage, reference-batch quality gates, and prompt promotion.
-- Phase 8 adds the full operations and observability demonstration.
+- Phase 8, pending permission, adds the full operations and observability demonstration.
 - Broaden the benchmark to cover more supplier layouts, OCR quality levels, taxes, and invoice totals.
 
 ## Contributing

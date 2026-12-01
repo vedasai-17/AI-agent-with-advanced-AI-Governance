@@ -3,6 +3,7 @@
 import json
 import os
 import secrets
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10,6 +11,11 @@ ROLES = ("clerk", "approver", "auditor", "operator")
 
 
 def load_env():
+    # MLflow emits Unicode status messages; Windows redirected consoles may
+    # otherwise raise after a successful registry write.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     path = ROOT / ".env"
     if path.exists():
         for line in path.read_text().splitlines():
@@ -61,6 +67,8 @@ def main():
         "LANGFUSE_DB_PASSWORD",
     )
     missing = {k: secrets.token_hex(24) for k in db_keys if not os.environ.get(k)}
+    if not os.environ.get("EVALUATION_SIGNING_KEY"):
+        missing["EVALUATION_SIGNING_KEY"] = secrets.token_hex(32)
     if missing:
         with path.open("a") as out:
             for k, v in missing.items():

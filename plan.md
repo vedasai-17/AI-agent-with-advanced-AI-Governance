@@ -12,10 +12,10 @@ Custodian is a learning project for a bank's accounts payable team. It records t
 | 4. Matching and risk assessment | Reconcile invoices against vendor records, purchase orders, service receipts, totals, pending copies and prior payments. Persist the risk band, specific reason codes and source references before asking a model for a review summary. Keep independent approval in force. |
 | 5. Agent orchestration | LangGraph connects extraction, verification, summary, independent review and posting. PostgreSQL checkpoints preserve the paused review. The API resumes the same thread after an authorized decision, and ledger retries return one posting. |
 | 6. Identity, policy and runtime governance | Implemented: Keycloak roles, SPIRE JWT-SVIDs, read-only Infisical gateway credentials, Cedar authorization, node tool permissions, and a live Dogwood gate at posting. Verified freeze, denied tools, stale approvals, and one authenticated posting. |
-| 7. Data and model lifecycle | Validate reference batches with Great Expectations and publish catalog metadata and lineage to OpenMetadata. Register candidate prompts in MLflow and use DeepEval and exact checks to gate promotion. |
+| 7. Data and model lifecycle | Great Expectations validates vendor/order batches before writes. OpenMetadata records owners, restricted columns and nested amount lineage. MLflow versions prompts; signed held-out reports and DeepEval gate approved releases, including Gemini. |
 | 8. Operations and demonstration | Link ledger events, policy decisions, model traces and run IDs. Observe failures in Grafana and Langfuse. Reconstruct one posting from the ledger reference and demonstrate recovery while preserving exactly one posting. |
 
-Phases 1–6 are implemented. Phases 7 and 8 remain planned and require separate user permission. The Phase 6 launcher enables neither metadata/model lifecycle services nor seed validation from Phase 7.
+Phases 1–7 are implemented independently. Phase 8 remains planned and requires separate user permission. The Phase 7 launcher adds the lifecycle overlay; it does not enable Langfuse, Prometheus, Grafana or ClickHouse. The Phase 6 launcher remains available without these lifecycle additions.
 
 ## Business workflow
 
@@ -51,9 +51,9 @@ flowchart LR
     Policy[Cedar policy and Dogwood temporal rules] --> API
     Policy --> Ledger
     Graph[LangGraph checkpoints and approval interrupts] --> API
-    Loader[Seed loader and Great Expectations] -. target .-> Postgres
+    Loader[Seed loader and Great Expectations] --> Postgres
     Postgres -. catalog and lineage .-> Catalog[OpenMetadata · PostgreSQL · Elasticsearch]
-    Registry[MLflow and DeepEval] -. prompt promotion .-> API
+    Registry[MLflow and DeepEval] -->|approved prompts| API
     API -. redacted traces .-> Trace[Langfuse · ClickHouse · Redis]
     API -. operational metrics .-> Metrics[Prometheus and Grafana]
 ```
@@ -147,3 +147,29 @@ This deployment uses Keycloak's local password grant and SPIRE's single-host UID
 - This sandbox accepts one INR invoice per seeded purchase order. It uses a small set of synthetic layouts and fake beneficiary data. The next phase of testing can broaden layouts, taxes, OCR quality and reconciliation coverage.
 
 [LangGraph approvals](https://docs.langchain.com/oss/python/langgraph/interrupts) · [Cedar authorization](https://docs.cedarpolicy.com/auth/authorization.html) · [Dogwood](https://github.com/dogwood-policy/dogwood) · [MLflow prompt registry](https://mlflow.org/docs/latest/genai/prompt-registry/) · [OpenMetadata deployment](https://docs.open-metadata.org/latest/quick-start/local-docker-deployment)
+
+
+## Phase 7 data and model lifecycle design
+
+`compose.lifecycle.yaml` adds a dedicated lifecycle image, a Great Expectations-enabled migration, MLflow with PostgreSQL state and a persistent artifact volume, and an isolated certification container. It extends the existing Phase 6 project. The separate OpenMetadata deployment is generated from a checksum-verified upstream release and connects to the business network through a catalog reader account. The lifecycle images include no Langfuse dependencies. Dependency layers are reusable across source changes.
+
+### Reference data gate
+
+`fixtures.seed(rows, vendors)` validates the complete batch before opening its write transaction. Great Expectations checks required/non-null fields, vendor and order keys, beneficiary formats, allowed vendor references, compound vendor/invoice uniqueness, and positive bounded integer paise. Cross-record checks require each row's beneficiary to match its approved vendor. A malformed vendor or order rejects the whole batch. Successful seed writes and their sanitized validation event share the transaction. The audit carries engine/version, counts and the batch digest, rather than account values.
+
+### Catalog and payment lineage
+
+OpenMetadata receives table/column definitions, an owner and restricted-column tags, not invoice contents. Its nested `invoices.fields.amount` column maps to `ledger.amount`. Vendor beneficiary maps to ledger beneficiary; purchase-order and service-receipt mappings document the financial checks. The publisher is idempotent. `tooling.metadata trace --reference PAY-...`, executed inside the API container, joins a real posting to its invoice revision, original document digest, field evidence, approver and recorded model versions. Schema lineage plus the run-specific evidence identifies the source of an actual payment field.
+
+### Candidate evaluation and release
+
+The held-out corpus contains 40 synthetic invoices and 36 legible totals. Its fingerprint covers file bytes and labels. Current policy requires independent approval for all eligible invoices: 12 review, 24 hold, four correction. The earlier target auto-pay labels are not used to certify the current policy.
+
+1. Register candidate templates as immutable MLflow prompt versions without changing `approved` aliases.
+2. Pin both candidate versions in the isolated evaluator. It creates a disposable database, clears production ledger/workload credentials and evaluates current orchestration through HTTP. No evaluation can issue bank transfers.
+3. Compare critical fields and model-disagreement flags against labels; compare route, risk band and reason codes. DeepEval ExactMatchMetric supplies a separate exact-check result. No external judge model is required. Outbound provider requests are checked for seeded sensitive identifiers without retaining payloads in the report.
+4. Sign the result with the local evaluation key and log it as an MLflow artifact. Bounded retries apply to infrastructure failures; a wrong model answer remains a quality failure. A signed full-corpus report can be resumed only with the same corpus, pinned prompts, model and policy. Retained cases keep their source run ID, all exact metrics are recomputed, and only infrastructure failures are rerun.
+5. Promotion verifies the signature and recomputes acceptance from the case-level evidence. It requires the current policy/corpus, all 40 distinct files, at least 95% critical-field accuracy, exact routing/risk/reasons, no automatic postings or privacy leaks, and both pinned prompts exercised on every legible invoice. It also requires a passing DeepEval result and matching immutable template hashes.
+6. Log the reviewed certificate, record the evaluated provider/model on the prompt version, then move `approved`. Application requests load this alias and reject a provider/model configuration that has not been certified. A failed candidate leaves the previous alias unchanged. The local operator remains trusted to administer MLflow and the signing key.
+
+The acceptance demonstration includes malformed-vendor rejection without database changes, an auditor following a ledger amount to source evidence, a deliberately incorrect total prompt failing evaluation, and the approved prompt staying active. The launcher enables only data/model lifecycle additions. Phase 8 dashboards, trace collection and alerting remain pending.

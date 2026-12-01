@@ -6,6 +6,9 @@ sandbox = tempfile.TemporaryDirectory()
 os.environ["DATA_DIR"] = sandbox.name
 os.environ["DATABASE_URL"] = "sqlite:///" + (Path(sandbox.name) / "test.db").as_posix()
 os.environ["SESSION_SECRET"] = "sandbox-test-only-signing-key-00000000"
+os.environ["DEEPEVAL_TELEMETRY_OPT_OUT"] = "YES"
+os.environ["DEEPEVAL_UPDATE_WARNING_OPT_OUT"] = "YES"
+os.environ["GX_ANALYTICS_ENABLED"] = "false"
 for key in (
     "S3_ENDPOINT",
     "LITELLM_URL",

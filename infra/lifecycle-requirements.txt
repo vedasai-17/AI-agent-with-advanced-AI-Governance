@@ -1,0 +1,2 @@
+great-expectations==1.25.0
+mlflow==3.18.0

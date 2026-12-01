@@ -11,12 +11,13 @@ The Next.js console supports four demo roles. A clerk uploads and corrects
 invoices, an approver makes a review decision, an auditor looks up the payment
 trail, and an operator can freeze posting or retry a workflow.
 
-The documented demo covers Phases 1–6. Phase 2 is manual entry, Phase 3 adds
+The documented demo covers Phases 1–7. Phase 2 is manual entry, Phase 3 adds
 document extraction and hosted model options, and Phase 4 adds reconciliation
 with risk bands and reason codes. Phase 5 saves and resumes the approval
 workflow with LangGraph and PostgreSQL. Phase 6 enforces human and workload
-identity, scoped tools, secrets access and temporal approval policy. Phases 7
-and 8 remain pending separate permission; their roadmap is in plan.md.
+identity, scoped tools, secrets access and temporal approval policy. Phase 7
+adds reference validation, metadata lineage and prompt certification. Phase 8
+remains pending separate permission; its roadmap is in plan.md.
 
 
 2. TECHNOLOGIES AND THEIR PURPOSES
@@ -166,8 +167,8 @@ tooling/evaluate_extraction.py and tooling/evaluate_reconciliation.py
 
 ap/workflow.py, compose.governance.yaml, and compose.observability.yaml
   ap/workflow.py runs the Phase 5 graph and its persistent approval interrupt.
-  The governance profile runs Phase 6 controls. Metadata, model lifecycle and
-  observability scaffolding remain for later phases.
+  The governance profile runs Phase 6 controls. The lifecycle overlay adds
+  Phase 7 metadata and model governance. Observability remains Phase 8.
   See plan.md for their planned rollout and acceptance checks.
 
 
@@ -285,7 +286,7 @@ commands and demo sequence.
   Hosted extraction receives only validated field snippets and page numbers.
 - Earlier profiles use signed local sessions. Phase 6 uses Keycloak RS256
   sessions, SPIRE workload credentials, Cedar and a live Dogwood history gate.
-  Full model/data lifecycle and observability work follows the roadmap.
+  Phase 7 adds model/data lifecycle controls; full observability remains Phase 8.
 - Phase 4 matched the expected route, risk band, and reason for 40 of 40
   held-out invoices. Twelve went to independent approval, 24 were held, and
   four needed correction. The benchmark recorded zero automatic postings.
@@ -351,4 +352,102 @@ The live verifier needs a fresh Phase 6 database for its reserved synthetic
 12-INV-7011.pdf invoice. It retains its posting and writes the sanitized report
 in docs/phase6-verification.json. The report covers roles, freeze, stale edits,
 agent-tool denial, SPIRE identity, Dogwood, OCR isolation, database privileges,
-and read-only Infisical access. Phase 7 is not started.
+and read-only Infisical access. The Phase 6 launcher excludes lifecycle
+services; use the Phase 7 launcher for the current release.
+
+
+11. PHASE 7: DATA AND MODEL LIFECYCLE
+------------------------------------
+Setup and run from PowerShell:
+  .\.venv\Scripts\python -m pip install -r requirements-phase7.txt
+  .\.venv\Scripts\python -m tooling.phase7 --check
+  .\.venv\Scripts\python -m tooling.phase7 --models
+
+The existing custodian-phase6 Docker project is upgraded in place. Invoice,
+identity, ledger and object-store volumes are retained. The lifecycle overlay
+adds MLflow and a certification container. OpenMetadata has separate persistent
+PostgreSQL and Elasticsearch storage. No Phase 8 overlay is enabled.
+
+  Finance console    http://localhost:3106
+  MLflow registry    http://localhost:5157
+  OpenMetadata       http://localhost:18585
+
+The finance accounts and DEMO_* passwords remain unchanged. The local catalog
+uses its separate upstream demo administrator, admin@open-metadata.org / admin.
+Its port is bound to loopback; this is a learning deployment. Port 18585 avoids
+the reserved Windows port 8585. No Airflow deployment is required for the REST
+metadata publisher.
+
+Great Expectations validates each complete vendor/order batch before writes.
+It checks identifiers, required values, unique keys, references, beneficiaries
+and integer paise. A valid batch emits an audit event with counts, validator
+version and a digest. A malformed batch writes neither partial records nor
+sensitive values to the validation log.
+
+OpenMetadata receives table and column schemas, owners and restricted-column
+labels. Four lineage edges connect ledger fields to invoices, vendors,
+purchase orders and receipts. The amount mapping uses the nested
+invoices.fields.amount field. A payment trace joins the actual ledger entry to
+its invoice revision, original digest, evidence, approver and model versions.
+The metadata API receives no document bytes or invoice field values.
+
+MLflow registers immutable candidate prompt versions. Evaluation pins both
+extraction and summary versions in a disposable database with no production
+posting credentials. The 40-document corpus fingerprint includes file bytes
+and labels. Current policy sends 12 invoices to review, 24 to hold, and four
+to correction; eligible invoices still require independent approval.
+
+DeepEval ExactMatchMetric and exact backend checks evaluate fields, route,
+risk and reason. Model-disagreement flags count as extraction errors even if
+the backend kept the correct value. Outbound requests are checked for seeded
+sensitive identifiers. EVALUATION_SIGNING_KEY is generated into ignored .env;
+only the evaluator and local promotion command need it. Signed reports are
+linked to an MLflow evaluation run and retained as artifacts.
+
+Promotion rechecks the signature, corpus and policy, all 40 cases, field
+scores, absence of automatic payments and privacy leaks, pinned versions and
+template hashes. A passing certificate records the approved provider/model
+and moves the approved alias. The app rejects a changed provider/model that
+has not been certified. A failed candidate never updates that alias.
+
+Relevant files:
+  ap/quality.py                 Whole-batch Great Expectations gate
+  ap/fixtures.py                Transactional reference loader and quality event
+  tooling/corpus.py             Labels, fingerprint, signature and scoring
+  tooling/evaluate.py           Isolated candidate certification
+  tooling/registry.py           Candidate registration and promotion gate
+  tooling/metadata.py           Catalog, sensitivity labels and payment trace
+  tooling/phase7.py              Lifecycle-only deployment launcher
+  tooling/verify_lifecycle.py    Live rejection, lineage and release checks
+  compose.lifecycle.yaml        MLflow and certification services
+  tests/test_phase7.py           Batch and promotion regression cases
+
+Verification:
+  .\.venv\Scripts\python -m unittest tests.test_phase7 -v
+  .\.venv\Scripts\python -m tooling.evaluate --deepeval --report evaluation/phase7-local.json
+  .\.venv\Scripts\python -m tooling.verify_lifecycle
+
+The verifier registers a deliberately wrong-total candidate, runs a fail-fast
+negative evaluation, rejects promotion and checks that approved aliases remain
+unchanged. It also checks malformed-vendor rejection without writes and reads
+catalog ownership, restricted columns and payment lineage back from the live
+services. Reports remain in evaluation/phase7-*.json and docs/phase7-verification.json.
+
+
+PHASE 7 VERIFIED RESULTS
+------------------------
+The regression run passed 68 tests. Hosted Gemini certification covered 40
+held-out invoices with 100% exact match for vendor, invoice number, currency
+and total on the 36 legible records. Route, risk band and reason matched for
+all 40. There were no automatic postings or outbound sensitive-identifier
+leaks. Signed recovery retained valid evidence and retried infrastructure
+failures caused by provider outages.
+
+Live acceptance rejected a deliberately wrong-total prompt while both
+approved aliases remained on version 1. It rejected a malformed vendor with
+no database changes, read catalog owners and restricted column tags back,
+verified four ledger lineage edges, and traced a new independently approved
+payment to its original document and certified prompt versions. Evidence is
+in docs/phase7-verification.json and evaluation/phase7-approved.json.
+
+Phase 8 remains pending and its services are excluded from the Phase 7 profile.

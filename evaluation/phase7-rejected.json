@@ -1,0 +1,89 @@
+{
+  "schema": 7,
+  "mode": "hosted",
+  "policy": "reconciliation-v1-ap-v1-2992d744ad",
+  "corpus_sha256": "c8055ee71482c7d8f949bed51380b884449e58e63d84a01a8e080d3f3fd22de8",
+  "created_at": "2026-12-01T09:04:04.085448+00:00",
+  "prompts": {
+    "extraction": {
+      "version": "3",
+      "sha256": "690ca4c76be789f142bfd5a1bdd3850c731218cca87d63cc4270a348553ae947",
+      "provider": "Gemini"
+    },
+    "risk": {
+      "version": "1",
+      "sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+      "provider": "Gemini"
+    }
+  },
+  "configured_model": "gemini-3.1-flash-lite",
+  "models_config": {
+    "extraction": "gemini-3.1-flash-lite",
+    "risk": "gemini-3.1-flash-lite"
+  },
+  "privacy": {
+    "provider_requests": 1,
+    "leaks": 0
+  },
+  "deepeval": {
+    "enabled": true,
+    "metric": "ExactMatchMetric",
+    "passed": false
+  },
+  "cases": [
+    {
+      "file": "01-INV-7000.pdf",
+      "actual": "needs_fields",
+      "risk": "unassessed",
+      "reasons": [
+        "UNCERTAIN_DOCUMENT"
+      ],
+      "ledger": null,
+      "fields": {
+        "vendor": "V-101",
+        "number": "INV-7000",
+        "currency": "INR",
+        "amount": 1840000
+      },
+      "models": {
+        "extraction": {
+          "provider": "Gemini",
+          "model": "gemini-3.1-flash-lite",
+          "configured_model": "gemini-3.1-flash-lite",
+          "gateway_model": "ap-extract",
+          "alias": "ap-extract",
+          "prompt": "3",
+          "prompt_sha256": "690ca4c76be789f142bfd5a1bdd3850c731218cca87d63cc4270a348553ae947",
+          "latency_ms": 2233,
+          "mismatches": [
+            "amount",
+            "line_amount"
+          ]
+        }
+      },
+      "summary_present": false,
+      "infrastructure_retries": 0
+    }
+  ],
+  "scores": {
+    "complete": false,
+    "documents": 1,
+    "legible": 36,
+    "exact_match": {
+      "vendor": 0.0278,
+      "number": 0.0278,
+      "currency": 0.0278,
+      "amount": 0.0
+    },
+    "correct_route": 0,
+    "correct_risk": 0,
+    "correct_reason": 0,
+    "automatic_postings": 0,
+    "errors": 0,
+    "passed": false
+  },
+  "candidates_exercised": false,
+  "passed": false,
+  "mlflow_run_id": "74ebd952c6db4c3db124a3b3f1b2364d",
+  "signature": "83e7ec31e9b081890b8bde9b605c731d26c021b074dcebad28817d131f16be29"
+}

@@ -4,7 +4,7 @@ import os
 
 from sqlalchemy import select
 
-from .db import Historical, Order, Receipt, Vendor, transaction
+from .db import Historical, Order, Receipt, Vendor, event, transaction
 
 VENDORS = [
     ("V-101", "Deccan Climate Services", "990011220011"),
@@ -48,26 +48,32 @@ def case(index, heldout=False):
     )
 
 
-def seed(rows=None):
+def seed(rows=None, vendors=None):
     rows = (
         rows
         if rows is not None
         else [case(i) for i in range(10)] + [case(i, True) for i in range(40)]
     )
+    vendors = VENDORS if vendors is None else vendors
+    quality = None
     if os.getenv("GX_VALIDATE_SEED") == "1":
         from .quality import validate
 
-        validate(rows)
+        quality = validate(rows, vendors)
     # Validate the whole batch before the first write.
     if len({r["po"] for r in rows}) != len(rows) or any(
-        r["vendor"] not in {v[0] for v in VENDORS}
+        r["vendor"] not in {v[0] for v in vendors}
         or type(r["amount"]) is not int
         or not 0 < r["amount"] <= 2_147_483_647
         for r in rows
     ):
         raise ValueError("Invalid reference batch")
     with transaction() as s:
-        for key, name, account in VENDORS:
+        if quality:
+            event(
+                s, "system", "reference_loader", "reference_batch_validated", **quality
+            )
+        for key, name, account in vendors:
             if s.get(Vendor, key) is None:
                 s.add(Vendor(id=key, name=name, beneficiary=account))
         s.flush()
