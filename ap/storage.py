@@ -62,8 +62,8 @@ def read(key):
     return (DATA / "objects" / key).read_bytes()
 
 
-def archive(e):
-    payload = json.dumps(
+def event_payload(e):
+    return json.dumps(
         dict(
             id=e.id,
             run=e.run,
@@ -74,6 +74,10 @@ def archive(e):
         ),
         sort_keys=True,
     ).encode()
+
+
+def archive(e):
+    payload = event_payload(e)
     key = f"{e.run}/{e.id}.json"
     if not os.getenv("S3_ENDPOINT"):
         return False
@@ -89,10 +93,29 @@ def archive(e):
     except ClientError as exc:
         if exc.response["ResponseMetadata"]["HTTPStatusCode"] != 412:
             raise
-        saved = client().get_object(Bucket="custodian-audit", Key=key)
-        if (
-            saved["Body"].read() != payload
-            or saved.get("ObjectLockMode") != "COMPLIANCE"
-        ):
-            raise RuntimeError("Archive verification failed")
+    verify_archive(e)
     return True
+
+
+def verify_archive(e):
+    """Verify exact bytes and an unexpired retained version, never just a DB flag."""
+    saved = client().get_object(Bucket="custodian-audit", Key=f"{e.run}/{e.id}.json")
+    version = saved.get("VersionId")
+    if (
+        saved["Body"].read() != event_payload(e)
+        or saved.get("ObjectLockMode") != "COMPLIANCE"
+        or not version
+        or version == "null"
+        or saved.get(
+            "ObjectLockRetainUntilDate", datetime.min.replace(tzinfo=timezone.utc)
+        )
+        <= datetime.now(timezone.utc)
+    ):
+        raise RuntimeError("Archive verification failed")
+    return {
+        "event": e.id,
+        "version": version,
+        "sha256": hashlib.sha256(event_payload(e)).hexdigest(),
+        "retain_until": saved["ObjectLockRetainUntilDate"].isoformat(),
+        "mode": "COMPLIANCE",
+    }

@@ -12,7 +12,7 @@ The console accepts PDFs and scans. The backend extracts their fields, checks th
 
 ![Custodian invoice detail showing extracted fields, masked beneficiary evidence, and an independent approval status](docs/images/phase3-invoice.png)
 
-Phases 1–7 cover intake, persistent agents, runtime governance, and data/model lifecycle controls. Phase 7 adds batch validation, an OpenMetadata catalog, and certified MLflow prompt releases. Phase 8 remains pending. Follow the [architecture and implementation plan](plan.md) for the full design.
+Phases 1–7 cover intake, persistent agents, runtime governance, and data/model lifecycle controls. Phase 7 adds batch validation, an OpenMetadata catalog, and certified MLflow prompt releases. Phase 8 adds operational monitoring, redacted traces and verified audit archives. Follow the [architecture and implementation plan](plan.md) for the full design.
 
 ## Features
 
@@ -39,7 +39,7 @@ Phases 1–7 cover intake, persistent agents, runtime governance, and data/model
 | Data and model lifecycle | Great Expectations 1.25, OpenMetadata 2.1.1, MLflow 3.18, DeepEval 4.3.6 |
 | Local deployment and testing | Docker Compose, unittest, FastAPI TestClient |
 
-Phase 8 will add the full Langfuse, Prometheus and Grafana operations demonstration. Architecture and acceptance checks are in [plan.md](plan.md).
+Phase 8 integrates Langfuse, Prometheus and Grafana with lifecycle governance. Architecture and acceptance checks are in [plan.md](plan.md).
 
 ## Run locally
 
@@ -279,7 +279,7 @@ Interview_Project_Explanation.txt  Spoken walkthrough and interview questions
 
 ## Future work
 
-- Phase 8, pending permission, adds the full operations and observability demonstration.
+- Further work: production deployment reviews, disaster recovery and external payment sandbox adapters.
 - Broaden the benchmark to cover more supplier layouts, OCR quality levels, taxes, and invoice totals.
 
 ## Contributing
@@ -289,3 +289,46 @@ Use a feature branch, run the tests for the phase you changed, and include synth
 ## License and contact
 
 Licensing is pending a maintainer decision. [Vedasai on GitHub](https://github.com/vedasai-17) · [Project issues](https://github.com/vedasai-17/AI-agent-with-advanced-AI-Governance/issues)
+
+
+## Run Phase 8 operations
+
+Complete the Phase 7 setup first, then run:
+
+```powershell
+.\.venv\Scripts\python -m pip install -r requirements-phase8.txt
+.\.venv\Scripts\python -m tooling.phase8 --check
+.\.venv\Scripts\python -m tooling.phase8
+.\.venv\Scripts\python -m tooling.verify_operations
+```
+
+The launcher extends the existing `custodian-phase6` project and preserves business volumes and approved prompts. Console: http://localhost:3106; Grafana: http://localhost:3180 (admin / `GRAFANA_PASSWORD` from `.env`); Prometheus: http://localhost:9190; Langfuse: http://localhost:3181 (`auditor@example.invalid` / `DEMO_AUDITOR` from `.env`). These dashboard logins are separate from Keycloak.
+
+The seven Grafana panels show invoice states, provider errors and p95 latency, unarchived events, freeze state, durable postings and active alerts. Prometheus evaluates provider failure, review backlog, archive delay, API availability and payment freeze rules. Alerts are visible in Prometheus/Grafana; external email or chat notification delivery is not configured.
+
+Langfuse receives a payload hash, run ID, model, prompt version and success/failure state. Raw invoices, beneficiary details, provider answers and exception messages are excluded. Trace outages do not interrupt finance controls. PostgreSQL remains the transactional audit source; the background archive worker retries object storage failures.
+
+To reconstruct a payment from its ledger reference, run inside the API container using the Phase 8 Compose configuration:
+
+```python
+from tooling.phase8 import configure, compose
+import subprocess
+configure()
+subprocess.run(compose() + ['exec', '-T', 'api', 'python', '-m', 'tooling.audit', 'PAY-REPLACE-WITH-REFERENCE'], check=True)
+```
+
+This verifies each invoice event's exact bytes, object version, COMPLIANCE mode and unexpired seven-day retention, and returns source evidence, policy, approver and executing workload. The seven-day duration is a sandbox default. Local object lock does not establish regulatory compliance or protect against loss of the Docker volume.
+
+The live acceptance tool stops only the local model gateway, checks a firing alert, restores service, freezes payment, restarts the API, then concurrently retries the approved invoice. It verifies one posting, a readable redacted Langfuse trace, provisioned dashboards and rejection of deletion of a locked object version. It leaves its synthetic payment available for inspection.
+
+The full stack includes many services. On machines with limited Docker memory, run the catalog and operations demonstrations separately while retaining all named volumes. Do not use `docker compose down -v` to troubleshoot startup.
+
+
+Phase 8 automated verification: 74 regression tests plus the dedicated optional-summary recovery test passed. `promtool` validated all five deployed alert rules. Test evidence is in [phase8-tests.json](docs/phase8-tests.json). An authorized operator retry can recover a failed review summary without changing the verified route, granting approval or posting payment.
+
+Implementation references: [Langfuse Python SDK](https://github.com/langfuse/langfuse-python) and [MinIO retained object versions](https://github.com/minio/minio/blob/master/docs/bucket/retention/README.md).
+
+
+Phase 8 live acceptance passed all ten checks. Payment `PAY-CB1359D61A674624` links to both certified prompt versions, independent approval, SPIFFE executing identity, source evidence and verified retained events. The controlled provider outage and payment freeze both produced firing alerts; the queued run survived an API restart and concurrent retries produced one posting. [Live acceptance evidence](docs/phase8-verification.json).
+
+On the verification machine, Docker has about 7.5 GiB available. The catalog services are currently stopped with their volumes retained so the operations demo fits. To inspect the catalog, stop the monitoring services first and run `python -m tooling.metadata up`; the Phase 7 catalog data remains available in its named volumes.

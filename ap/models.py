@@ -138,8 +138,17 @@ def call(agent, body, run):
             content = output["choices"][0]["message"]["content"]
             if not isinstance(content, str) or not content.strip():
                 raise ValueError("Empty model response")
-    except Exception:
+    except Exception as exc:
         FAILURES.labels(agent).inc()
+        from .telemetry import generation
+
+        generation(
+            agent,
+            run,
+            body,
+            {"model": configured_model(agent), "prompt": version},
+            type(exc).__name__,
+        )
         raise
     meta = dict(
         provider=provider,
@@ -153,19 +162,9 @@ def call(agent, body, run):
         prompt_sha256=hashlib.sha256(template.encode()).hexdigest(),
         latency_ms=round((time.monotonic() - start) * 1000),
     )
-    if os.getenv("LANGFUSE_PUBLIC_KEY"):
-        from langfuse import get_client
+    from .telemetry import generation
 
-        client = get_client()
-        with client.start_as_current_observation(
-            name=agent,
-            as_type="generation",
-            model=meta["model"],
-            trace_context={"trace_id": run},
-            input={"payload_sha256": hashlib.sha256(body.encode()).hexdigest()},
-            metadata={"prompt_version": version, "run_id": run},
-        ) as span:
-            span.update(output={"status": "completed"})
+    generation(agent, run, body, meta)
     return content, meta
 
 

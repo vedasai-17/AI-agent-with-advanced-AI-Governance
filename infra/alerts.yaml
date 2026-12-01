@@ -15,3 +15,12 @@ groups:
         for: 5m
         labels: {severity: warning}
         annotations: {summary: "Audit records are waiting for retention-locked storage."}
+      - alert: PayableAPIUnavailable
+        expr: up{job="payable"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "The payable API cannot be scraped."}
+      - alert: PaymentsFrozen
+        expr: custodian_payments_frozen == 1
+        labels: {severity: warning}
+        annotations: {summary: "Operator has frozen sandbox payments."}

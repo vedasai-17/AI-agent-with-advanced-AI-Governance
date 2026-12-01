@@ -42,6 +42,17 @@ COPY tooling tooling
 USER 10001
 CMD ["uvicorn","ap.api:app","--host","0.0.0.0","--port","8000"]
 
+FROM lifecycle-dependencies AS operations-dependencies
+RUN pip install --no-cache-dir "langfuse==3.15.0"
+
+FROM operations-dependencies AS operations
+COPY ap ap
+COPY policy policy
+COPY prompts prompts
+COPY tooling tooling
+USER 10001
+CMD ["uvicorn","ap.api:app","--host","0.0.0.0","--port","8000"]
+
 FROM lifecycle-dependencies AS lifecycle-evaluation-dependencies
 RUN pip install --no-cache-dir "deepeval==4.3.6"
 

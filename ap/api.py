@@ -27,6 +27,8 @@ from .policy import (
 
 log = logging.getLogger(__name__)
 BACKLOG = Gauge("custodian_invoices", "Invoice counts by current state", ["status"])
+FROZEN = Gauge("custodian_payments_frozen", "Operator payment freeze state")
+POSTINGS = Gauge("custodian_postings", "Durable sandbox posting count")
 UNARCHIVED = Gauge("custodian_unarchived_events", "Audit events waiting to be archived")
 
 
@@ -461,6 +463,23 @@ def retry(run: str, body: Revision, actor: Actor = Depends(auth.identity)):
             inv.approved_by, inv.approved_revision = None, None
         event(s, run, actor.id, "retry", revision=inv.revision)
     advance(run, body.revision)
+    # A summary outage never changes the verified route. An authorized retry can
+    # recover the missing explanation before independent review is completed.
+    with Session(engine) as s:
+        inv = invoice(s, run)
+        summary_retry = (
+            invoice_mode() == "orchestration"
+            and inv.revision == body.revision
+            and inv.status in ("review", "held")
+            and not inv.models.get("risk")
+        )
+        outcome, checks = inv.status, inv.findings
+    if summary_retry:
+        from .intake import summarize_reconciliation
+        from .runtime import scope
+
+        with scope("review_summary", run):
+            summarize_reconciliation(run, body.revision, outcome, checks)
     return detail(run)
 
 
@@ -495,6 +514,8 @@ def audit(reference: str = "", actor: Actor = Depends(auth.identity)):
 @app.get("/metrics", include_in_schema=False)
 def metrics():
     with Session(engine) as s:
+        FROZEN.set(s.get(Control, 1).frozen)
+        POSTINGS.set(s.scalar(select(func.count()).select_from(Posting)))
         BACKLOG.clear()
         UNARCHIVED.set(
             s.scalar(

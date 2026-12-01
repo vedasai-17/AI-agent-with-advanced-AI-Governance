@@ -20,6 +20,23 @@ def tearDownModule():
 
 
 class OrchestrationTests(test_phase4.ReconciliationTests):
+    def test_optional_summary_recovers_without_changing_approval_or_posting(self):
+        with patch.object(models, "explain", side_effect=RuntimeError("outage")):
+            invoice = self.upload(db.ROOT / "examples/demo/01-clean.pdf")
+        self.assertEqual(invoice["status"], "review")
+        self.assertNotIn("risk", invoice["models"])
+        result = (
+            self.login("operator")
+            .post("/invoices/" + invoice["id"] + "/retry", json={"revision": 1})
+            .raise_for_status()
+            .json()
+        )
+        self.assertEqual(result["status"], "review")
+        self.assertIn("risk", result["models"])
+        self.assertIsNone(result["ledger"])
+        self.assertIsNone(result["approved_by"])
+        self.assertTrue(result["workflow"]["awaiting_approval"])
+
     def setUp(self):
         super().setUp()
         self.enterContext(patch.dict("os.environ", {"INVOICE_MODE": "orchestration"}))

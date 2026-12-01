@@ -17,7 +17,7 @@ with risk bands and reason codes. Phase 5 saves and resumes the approval
 workflow with LangGraph and PostgreSQL. Phase 6 enforces human and workload
 identity, scoped tools, secrets access and temporal approval policy. Phase 7
 adds reference validation, metadata lineage and prompt certification. Phase 8
-remains pending separate permission; its roadmap is in plan.md.
+adds operational monitoring and audit reconstruction; its design is in plan.md.
 
 
 2. TECHNOLOGIES AND THEIR PURPOSES
@@ -353,7 +353,7 @@ The live verifier needs a fresh Phase 6 database for its reserved synthetic
 in docs/phase6-verification.json. The report covers roles, freeze, stale edits,
 agent-tool denial, SPIRE identity, Dogwood, OCR isolation, database privileges,
 and read-only Infisical access. The Phase 6 launcher excludes lifecycle
-services; use the Phase 7 launcher for the current release.
+services; use the Phase 8 launcher for the complete operations release.
 
 
 11. PHASE 7: DATA AND MODEL LIFECYCLE
@@ -450,4 +450,32 @@ verified four ledger lineage edges, and traced a new independently approved
 payment to its original document and certified prompt versions. Evidence is
 in docs/phase7-verification.json and evaluation/phase7-approved.json.
 
-Phase 8 remains pending and its services are excluded from the Phase 7 profile.
+Phase 8 now has a separate operations launcher; the Phase 7 profile stays independently runnable.
+
+
+PHASE 8 - OPERATIONS AND AUDIT
+------------------------------
+Run python -m tooling.phase8 after completing Phase 7. Run
+python -m tooling.verify_operations for the live outage/freeze/restart demo.
+Grafana :3180, Prometheus :9190, Langfuse :3181, console :3106.
+Grafana admin uses GRAFANA_PASSWORD; Langfuse auditor@example.invalid uses
+DEMO_AUDITOR from the ignored .env. No secret values belong in documentation.
+
+Seven dashboards/panels cover invoice states, provider failures, p95 latency,
+audit backlog, payment freeze, durable postings and alerts. Traces contain
+hashes and approved model/prompt metadata, not invoice text or model answers.
+Trace export failures cannot authorize or block a financial action.
+
+The payment reference resolves to one invoice run ID and its evidence,
+revision, policy, approving human, model versions and executing workload.
+Each event is read back from MinIO and checked against its exact bytes,
+object version, COMPLIANCE mode and unexpired seven-day retention.
+A version-specific deletion of retained evidence must fail.
+
+The live demonstration stops the local gateway, observes a provider alert,
+recovers the same invoice, freezes payment, independently approves, restarts
+the backend while queued, unfreezes and retries concurrently. It requires
+one posting and inspectable trace/archive evidence. Payments remain simulated.
+Alert messages to external recipients and regulatory compliance are not claimed.
+
+Phase 8 verification completed: 74 regression tests and one additional summary recovery test passed. All five Prometheus rules validated. All ten live acceptance checks passed; see docs/phase8-verification.json. Verified payment: PAY-CB1359D61A674624. Both extraction and risk used certified prompt version 1. The local catalog is temporarily stopped to fit the operations demo in the available Docker memory; its volumes are retained.

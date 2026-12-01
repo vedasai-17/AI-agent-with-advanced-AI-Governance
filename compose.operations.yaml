@@ -1,0 +1,149 @@
+x-langfuse:
+  DATABASE_URL: postgresql://ap_langfuse:${LANGFUSE_DB_PASSWORD}@postgres/langfuse
+  SALT: ${LANGFUSE_SALT}
+  ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY}
+  CLICKHOUSE_URL: http://clickhouse:8123
+  CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+  CLICKHOUSE_USER: default
+  CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+  CLICKHOUSE_CLUSTER_ENABLED: 'false'
+  REDIS_HOST: trace-redis
+  REDIS_PORT: '6379'
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: custodian-traces
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: 'true'
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+  TELEMETRY_ENABLED: 'false'
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+services:
+  api:
+    image: custodian-operations:local
+    build:
+      context: .
+      target: operations
+    environment:
+      LANGFUSE_BASE_URL: http://langfuse:3000
+      LANGFUSE_HOST: http://langfuse:3000
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
+    depends_on:
+      langfuse:
+        condition: service_started
+  prometheus:
+    profiles:
+    - observability
+    image: prom/prometheus:v3.5.0
+    ports:
+    - 127.0.0.1:9190:9090
+    volumes:
+    - ./infra/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+    - ./infra/alerts.yaml:/etc/prometheus/alerts.yml:ro
+    - metrics:/prometheus
+    mem_limit: 256m
+  grafana:
+    profiles:
+    - observability
+    image: grafana/grafana:12.2.0
+    ports:
+    - 127.0.0.1:3180:3000
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+    volumes:
+    - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+    - ./infra/grafana/dashboards:/var/lib/custodian/dashboards:ro
+    - dashboards:/var/lib/grafana
+    mem_limit: 256m
+  trace-redis:
+    profiles:
+    - observability
+    image: redis:7-alpine
+    mem_limit: 128m
+  clickhouse:
+    profiles:
+    - observability
+    image: clickhouse/clickhouse-server:25.8
+    environment:
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: '1'
+      CLICKHOUSE_MAX_SERVER_MEMORY_USAGE: '805306368'
+    volumes:
+    - traces:/var/lib/clickhouse
+    mem_limit: 1024m
+  langfuse-worker:
+    profiles:
+    - observability
+    image: langfuse/langfuse-worker:3
+    restart: on-failure
+    environment:
+      DATABASE_URL: postgresql://ap_langfuse:${LANGFUSE_DB_PASSWORD}@postgres/langfuse
+      SALT: ${LANGFUSE_SALT}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY}
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_CLUSTER_ENABLED: 'false'
+      REDIS_HOST: trace-redis
+      REDIS_PORT: '6379'
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: custodian-traces
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: 'true'
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      TELEMETRY_ENABLED: 'false'
+      LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+      NODE_OPTIONS: --max-old-space-size=512
+    depends_on:
+    - clickhouse
+    - trace-redis
+    - minio
+    - postgres
+    mem_limit: 768m
+  langfuse:
+    profiles:
+    - observability
+    image: langfuse/langfuse:3
+    restart: on-failure
+    ports:
+    - 127.0.0.1:3181:3000
+    environment:
+      DATABASE_URL: postgresql://ap_langfuse:${LANGFUSE_DB_PASSWORD}@postgres/langfuse
+      SALT: ${LANGFUSE_SALT}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY}
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_CLUSTER_ENABLED: 'false'
+      REDIS_HOST: trace-redis
+      REDIS_PORT: '6379'
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: custodian-traces
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: 'true'
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      TELEMETRY_ENABLED: 'false'
+      NEXTAUTH_URL: http://localhost:3181
+      NEXTAUTH_SECRET: ${LANGFUSE_AUTH_SECRET}
+      LANGFUSE_INIT_ORG_ID: custodian
+      LANGFUSE_INIT_ORG_NAME: Custodian
+      LANGFUSE_INIT_PROJECT_ID: payable
+      LANGFUSE_INIT_PROJECT_NAME: Accounts payable
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
+      LANGFUSE_INIT_USER_EMAIL: auditor@example.invalid
+      LANGFUSE_INIT_USER_NAME: Audit
+      LANGFUSE_INIT_USER_PASSWORD: ${DEMO_AUDITOR}
+      NODE_OPTIONS: --max-old-space-size=1024
+    depends_on:
+    - langfuse-worker
+    mem_limit: 1536m
+volumes:
+  metrics: {}
+  dashboards: {}
+  traces: {}

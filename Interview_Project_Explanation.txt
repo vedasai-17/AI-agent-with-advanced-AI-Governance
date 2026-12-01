@@ -157,7 +157,7 @@ What are the current limitations?
   "The demo uses synthetic INR invoices, a small set of layouts, and one payment
   per purchase order. Phase 6 adds human and service identities, tool scopes,
   and policy enforcement. It uses local password login and single-host UID
-  attestation. Phase 7 adds data/model lifecycle gates. Full operations remain a future phase."
+  attestation. Phase 7 adds data/model lifecycle gates. Phase 8 integrates operational dashboards, traces and audit reconstruction."
 
 
 PROJECT FILES TO REVIEW
@@ -216,7 +216,7 @@ What would change before a production deployment?
   "This is a single-host sandbox. Its Keycloak password grant and SPIRE UID
   selectors demonstrate the identity flow. Production would use browser
   authorization-code login, deployment-specific workload attestation and TLS,
-  and stronger secret delivery. Phase 8 still needs separate approval."
+  and stronger secret delivery. Phase 8 is now authorized and implemented."
 
 Phase 6 files:
   ap/runtime.py                  Fixed workflow tool permissions
@@ -275,7 +275,7 @@ Is DeepEval choosing whether to pay?
 What limitations do you explain?
   "The corpus is synthetic and small. Signing assumes a trusted local operator
   protects the evaluation key and registry. The catalog uses local demo
-  authentication. Phase 8's dashboards, traces and alerting are still pending."
+  authentication. Phase 8 adds dashboards, redacted traces and alerting."
 
 
 PHASE 7 VERIFIED RESULTS
@@ -294,4 +294,32 @@ verified four ledger lineage edges, and traced a new independently approved
 payment to its original document and certified prompt versions. Evidence is
 in docs/phase7-verification.json and evaluation/phase7-approved.json.
 
-Phase 8 remains pending and its services are excluded from the Phase 7 profile.
+Phase 8 now has a separate operations launcher; the Phase 7 profile stays independently runnable.
+
+
+PHASE 8 - OPERATIONS AND AUDIT
+------------------------------
+Run python -m tooling.phase8 after completing Phase 7. Run
+python -m tooling.verify_operations for the live outage/freeze/restart demo.
+Grafana :3180, Prometheus :9190, Langfuse :3181, console :3106.
+Grafana admin uses GRAFANA_PASSWORD; Langfuse auditor@example.invalid uses
+DEMO_AUDITOR from the ignored .env. No secret values belong in documentation.
+
+Seven dashboards/panels cover invoice states, provider failures, p95 latency,
+audit backlog, payment freeze, durable postings and alerts. Traces contain
+hashes and approved model/prompt metadata, not invoice text or model answers.
+Trace export failures cannot authorize or block a financial action.
+
+The payment reference resolves to one invoice run ID and its evidence,
+revision, policy, approving human, model versions and executing workload.
+Each event is read back from MinIO and checked against its exact bytes,
+object version, COMPLIANCE mode and unexpired seven-day retention.
+A version-specific deletion of retained evidence must fail.
+
+The live demonstration stops the local gateway, observes a provider alert,
+recovers the same invoice, freezes payment, independently approves, restarts
+the backend while queued, unfreezes and retries concurrently. It requires
+one posting and inspectable trace/archive evidence. Payments remain simulated.
+Alert messages to external recipients and regulatory compliance are not claimed.
+
+Phase 8 verification completed: 74 regression tests and one additional summary recovery test passed. All five Prometheus rules validated. All ten live acceptance checks passed; see docs/phase8-verification.json. Verified payment: PAY-CB1359D61A674624. Both extraction and risk used certified prompt version 1. The local catalog is temporarily stopped to fit the operations demo in the available Docker memory; its volumes are retained.

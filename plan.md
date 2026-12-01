@@ -15,7 +15,7 @@ Custodian is a learning project for a bank's accounts payable team. It records t
 | 7. Data and model lifecycle | Great Expectations validates vendor/order batches before writes. OpenMetadata records owners, restricted columns and nested amount lineage. MLflow versions prompts; signed held-out reports and DeepEval gate approved releases, including Gemini. |
 | 8. Operations and demonstration | Link ledger events, policy decisions, model traces and run IDs. Observe failures in Grafana and Langfuse. Reconstruct one posting from the ledger reference and demonstrate recovery while preserving exactly one posting. |
 
-Phases 1–7 are implemented independently. Phase 8 remains planned and requires separate user permission. The Phase 7 launcher adds the lifecycle overlay; it does not enable Langfuse, Prometheus, Grafana or ClickHouse. The Phase 6 launcher remains available without these lifecycle additions.
+Phases 1–7 are implemented independently. Phase 8 is authorized and implemented through its operations overlay. The Phase 7 launcher adds the lifecycle overlay; it does not enable Langfuse, Prometheus, Grafana or ClickHouse. The Phase 6 launcher remains available without these lifecycle additions.
 
 ## Business workflow
 
@@ -172,4 +172,21 @@ The held-out corpus contains 40 synthetic invoices and 36 legible totals. Its fi
 5. Promotion verifies the signature and recomputes acceptance from the case-level evidence. It requires the current policy/corpus, all 40 distinct files, at least 95% critical-field accuracy, exact routing/risk/reasons, no automatic postings or privacy leaks, and both pinned prompts exercised on every legible invoice. It also requires a passing DeepEval result and matching immutable template hashes.
 6. Log the reviewed certificate, record the evaluated provider/model on the prompt version, then move `approved`. Application requests load this alias and reject a provider/model configuration that has not been certified. A failed candidate leaves the previous alias unchanged. The local operator remains trusted to administer MLflow and the signing key.
 
-The acceptance demonstration includes malformed-vendor rejection without database changes, an auditor following a ledger amount to source evidence, a deliberately incorrect total prompt failing evaluation, and the approved prompt staying active. The launcher enables only data/model lifecycle additions. Phase 8 dashboards, trace collection and alerting remain pending.
+The acceptance demonstration includes malformed-vendor rejection without database changes, an auditor following a ledger amount to source evidence, a deliberately incorrect total prompt failing evaluation, and the approved prompt staying active. The launcher enables only data/model lifecycle additions. Phase 8 dashboards, trace collection and alerting are enabled through a separate operations overlay.
+
+
+## Phase 8 operations and audit design
+
+`tooling.phase8` composes all prior layers plus `compose.operations.yaml`. The API uses an operations image derived from lifecycle dependencies, so certified prompt loading and SPIFFE identity remain active. The separate overlay avoids replacing the Phase 7 MLflow configuration. Monitoring stores metrics in Prometheus, dashboards in Grafana, and redacted model observations in Langfuse with ClickHouse, Redis and the trace bucket.
+
+The invoice UUID is also the Langfuse trace ID. Invoice policy and posting events carry that run ID. Payment lookup resolves the UUID from the ledger reference; `tooling.audit` joins source evidence, revision, approver, model/prompt metadata and executing workload. Each archived event must match the database event bytes and have an unexpired COMPLIANCE lock and a concrete object version. Archive writes use create-only preconditions and read back the stored bytes before setting the database flag. PostgreSQL posting and audit insertion remain atomic.
+
+Metrics include current invoice counts by state, durable posting count, payment freeze, provider latency/failures, trace setup failures and archive backlog. Labels never contain invoice IDs or beneficiary values. Prometheus rules flag provider errors, a sustained review backlog, sustained unarchived events, unavailable API and a payment freeze. Grafana provisions seven panels from source. No messages are sent to external recipients.
+
+The acceptance script `tooling.verify_operations` uses an unused synthetic reference invoice. It stops and restores LiteLLM in a finally block; verifies provider_error and a firing alert; recovers the same run; freezes payments; approves independently; restarts the API while queued; unfreezes in a finally block; concurrently retries twice; verifies one posting; reconstructs all archive versions; attempts a version-specific delete expecting a WORM protection error (403 AccessDenied or 400 InvalidRequest, depending on the server build); reads a Langfuse trace and validates dashboards. Regression tests cover archive corruption, expired locks, version requirements, retry verification, and trace failure isolation/privacy.
+
+Operations are local and payments simulated. Seven-day retention is an educational setting. Alert notification routing, remote backup, production identity deployment, provider retention agreements and organizational compliance approval remain deployment work.
+
+Optional risk summaries are recoverable through an authorized invoice retry. The retry preserves the verified route and existing approval checkpoint. It never grants approval or changes eligibility. Summary writes check the current invoice revision and status before persisting.
+
+Phase 8 verification completed: 74 regression tests and one additional summary recovery test passed. All five Prometheus rules validated. All ten live acceptance checks passed; see docs/phase8-verification.json. Verified payment: PAY-CB1359D61A674624. Both extraction and risk used certified prompt version 1. The local catalog is temporarily stopped to fit the operations demo in the available Docker memory; its volumes are retained.

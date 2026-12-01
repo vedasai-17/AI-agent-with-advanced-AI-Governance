@@ -1,0 +1,545 @@
+{
+  "phase": 8,
+  "verified_at": "2026-12-01T09:52:53.448196+00:00",
+  "checks": [
+    "gateway outage pauses invoice",
+    "provider alert fired",
+    "freeze alert fired",
+    "freeze blocks approved payment",
+    "restart preserves queued run",
+    "concurrent retries post once",
+    "every event verified against retained object version",
+    "locked version deletion denied",
+    "Langfuse trace contains both agents and no seeded account identifiers",
+    "Grafana seven panels provisioned"
+  ],
+  "reference": "PAY-CB1359D61A674624",
+  "run_id": "5ed399cfc512461fa714d17304ac0da9",
+  "trace_id": "5ed399cfc512461fa714d17304ac0da9",
+  "trace_observations": 13,
+  "reconstruction": {
+    "reference": "PAY-CB1359D61A674624",
+    "invoice": "5ed399cfc512461fa714d17304ac0da9",
+    "revision": 1,
+    "document_sha256": "63c55ed925d48c95cab23e7e73821832203d37c3d27d83e3d863b2b68aff7d54",
+    "vendor": "V-102",
+    "purchase_order": "PO-7010",
+    "amount_evidence": [
+      {
+        "page": 1
+      }
+    ],
+    "source_columns": {
+      "amount": "CustodianAP.custodian.public.invoices.fields.amount",
+      "beneficiary": "CustodianAP.custodian.public.vendors.beneficiary"
+    },
+    "models": {
+      "extraction": {
+        "provider": "Gemini",
+        "model": "gemini-3.1-flash-lite",
+        "configured_model": "gemini-3.1-flash-lite",
+        "gateway_model": "ap-extract",
+        "alias": "ap-extract",
+        "prompt": "1",
+        "prompt_sha256": "ad9c612119dc5f4c589cbf61904afc41a04e9604a989660b7f120a01af035c50",
+        "latency_ms": 6290,
+        "mismatches": []
+      },
+      "risk": {
+        "provider": "Gemini",
+        "model": "gemini-3.1-flash-lite",
+        "configured_model": "gemini-3.1-flash-lite",
+        "gateway_model": "ap-risk",
+        "alias": "ap-risk",
+        "prompt": "1",
+        "prompt_sha256": "e42b9c0acf430a9f8ca8344fe560dd26dc260214e76b8b024c29dea969a679ab",
+        "latency_ms": 2309
+      }
+    },
+    "approved_by": "13950bdc-ba4c-4158-8461-efc392c42b25",
+    "events": [
+      {
+        "id": 124,
+        "at": "2026-12-01T09:49:55.191164+00:00",
+        "actor": "c94d0843-6018-4849-8401-31656e67dfd7",
+        "action": "received",
+        "policy": null,
+        "archive": {
+          "event": 124,
+          "version": "96bf9bb4-5c04-41b8-bdb5-d7f679d9bc43",
+          "sha256": "0675714f5606329d9294a701f5dcd70a98768d420e72e796173e51d2f9888e41",
+          "retain_until": "2026-12-08T09:49:59+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 125,
+        "at": "2026-12-01T09:50:09.236881+00:00",
+        "actor": "extraction",
+        "action": "provider_unavailable",
+        "policy": null,
+        "archive": {
+          "event": 125,
+          "version": "b26b7c6b-44d0-4c08-bb87-d2c83dd4881b",
+          "sha256": "a523fb82d5014abcf19c32801416b3a60789456e2f11a9c2ab62d71f02414241",
+          "retain_until": "2026-12-08T09:50:09+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 126,
+        "at": "2026-12-01T09:50:16.208277+00:00",
+        "actor": "148a89c2-cf39-48f7-abf3-8fa14fc05ba0",
+        "action": "retry",
+        "policy": null,
+        "archive": {
+          "event": 126,
+          "version": "2309eae5-ebec-4b05-b185-b38f4def08d8",
+          "sha256": "2bc669c3197db4f89c113f7ba938cf4e6d907872ef03b097d4aabdc758f6159d",
+          "retain_until": "2026-12-08T09:50:19+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 127,
+        "at": "2026-12-01T09:50:18.849861+00:00",
+        "actor": "extraction",
+        "action": "provider_unavailable",
+        "policy": null,
+        "archive": {
+          "event": 127,
+          "version": "7f2ba509-77dd-4dbc-8ba3-b4ee00b999b2",
+          "sha256": "14c60cafb10c034716c23908372a0da0793104262656f8e72b347af4f67c83c7",
+          "retain_until": "2026-12-08T09:50:19+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 128,
+        "at": "2026-12-01T09:50:23.959456+00:00",
+        "actor": "148a89c2-cf39-48f7-abf3-8fa14fc05ba0",
+        "action": "retry",
+        "policy": null,
+        "archive": {
+          "event": 128,
+          "version": "5b6e5206-07bc-4416-b6d3-2869c81c2ac4",
+          "sha256": "a7ab18e5143d60adb23b51491431ef3d8c4215c32caca7cd6c71acb6218e5858",
+          "retain_until": "2026-12-08T09:50:24+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 129,
+        "at": "2026-12-01T09:50:25.520564+00:00",
+        "actor": "extraction",
+        "action": "provider_unavailable",
+        "policy": null,
+        "archive": {
+          "event": 129,
+          "version": "665c935a-d397-47fd-a991-e8d1cbd24791",
+          "sha256": "9ce4f37a8178be7ba7c4ec7affe4020fc9f9a0699db1e90788de271041945669",
+          "retain_until": "2026-12-08T09:50:29+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 130,
+        "at": "2026-12-01T09:50:30.613098+00:00",
+        "actor": "148a89c2-cf39-48f7-abf3-8fa14fc05ba0",
+        "action": "retry",
+        "policy": null,
+        "archive": {
+          "event": 130,
+          "version": "7c764e3b-9005-4ac0-a9aa-8a7883df707f",
+          "sha256": "824eb6dbb63f4bc3a81fa93292944768b26b5784a1fb88bacf00dd8a2676e4a5",
+          "retain_until": "2026-12-08T09:50:34+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 131,
+        "at": "2026-12-01T09:50:35.651865+00:00",
+        "actor": "extraction",
+        "action": "provider_unavailable",
+        "policy": null,
+        "archive": {
+          "event": 131,
+          "version": "b1277e5c-b069-4eb8-aa79-4dd20e5caa4e",
+          "sha256": "dd968480f62475d17462763acb990b42ddc497536440d3004e9d1f8b9ff2009e",
+          "retain_until": "2026-12-08T09:50:39+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 132,
+        "at": "2026-12-01T09:50:40.732895+00:00",
+        "actor": "148a89c2-cf39-48f7-abf3-8fa14fc05ba0",
+        "action": "retry",
+        "policy": null,
+        "archive": {
+          "event": 132,
+          "version": "02c6ea43-7801-4e87-844f-be8bd47100c1",
+          "sha256": "572a10887f3cd7cceb00c0db4e478980db36bdb66499219c00d0b632e3939f8a",
+          "retain_until": "2026-12-08T09:50:45+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 133,
+        "at": "2026-12-01T09:50:42.607638+00:00",
+        "actor": "extraction",
+        "action": "provider_unavailable",
+        "policy": null,
+        "archive": {
+          "event": 133,
+          "version": "c9cea70a-f05d-404e-9851-770fe6188053",
+          "sha256": "47c8e6dc1f71945af003fb8d02b788e13e30e6f61e1317566b25a127ffbdb719",
+          "retain_until": "2026-12-08T09:50:45+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 134,
+        "at": "2026-12-01T09:50:47.755725+00:00",
+        "actor": "148a89c2-cf39-48f7-abf3-8fa14fc05ba0",
+        "action": "retry",
+        "policy": null,
+        "archive": {
+          "event": 134,
+          "version": "a62bead8-435a-4a3c-b219-0b0dd269b45b",
+          "sha256": "f36b38fde800f5dba0f672e7f50f00b4f318dc910785b51c729c8b28524f1efa",
+          "retain_until": "2026-12-08T09:50:50+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 135,
+        "at": "2026-12-01T09:50:50.334881+00:00",
+        "actor": "extraction",
+        "action": "provider_unavailable",
+        "policy": null,
+        "archive": {
+          "event": 135,
+          "version": "d08a310f-745e-45bf-b6a0-56359d53d370",
+          "sha256": "6db0b48b0cc06d6266faa583685d82fe19ac4c45cdd4e53091518f1fa23e9095",
+          "retain_until": "2026-12-08T09:50:55+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 136,
+        "at": "2026-12-01T09:50:55.539928+00:00",
+        "actor": "148a89c2-cf39-48f7-abf3-8fa14fc05ba0",
+        "action": "retry",
+        "policy": null,
+        "archive": {
+          "event": 136,
+          "version": "cf66497d-88a5-4e30-8f04-bc14b1458127",
+          "sha256": "504a362d4fcc7a09c84a828b5d95cbae8a9ec13d06b899c250952e0f552b5ce6",
+          "retain_until": "2026-12-08T09:51:00+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 137,
+        "at": "2026-12-01T09:50:57.854999+00:00",
+        "actor": "extraction",
+        "action": "provider_unavailable",
+        "policy": null,
+        "archive": {
+          "event": 137,
+          "version": "9fecfc08-a377-4b96-a2a4-0747c08e24eb",
+          "sha256": "90ce849eea254ca2b43db876007b419ef70086a9c3ae8740a2d4ef0e45cacba2",
+          "retain_until": "2026-12-08T09:51:00+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 138,
+        "at": "2026-12-01T09:51:02.988287+00:00",
+        "actor": "148a89c2-cf39-48f7-abf3-8fa14fc05ba0",
+        "action": "retry",
+        "policy": null,
+        "archive": {
+          "event": 138,
+          "version": "cf8c1180-13b6-49a9-a3b5-71a2f7de4fc7",
+          "sha256": "e944321c72e63aa88f8fb5187f90b177187420987eeee73a18a0d25e3e79de9d",
+          "retain_until": "2026-12-08T09:51:05+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 139,
+        "at": "2026-12-01T09:51:04.769669+00:00",
+        "actor": "extraction",
+        "action": "provider_unavailable",
+        "policy": null,
+        "archive": {
+          "event": 139,
+          "version": "a583d69e-8054-4e97-86a5-ee6462d45379",
+          "sha256": "605176406015187922c86516f55888d2b5e95a9ffd4c23d07a842e9de947164f",
+          "retain_until": "2026-12-08T09:51:05+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 140,
+        "at": "2026-12-01T09:51:10.142974+00:00",
+        "actor": "148a89c2-cf39-48f7-abf3-8fa14fc05ba0",
+        "action": "retry",
+        "policy": null,
+        "archive": {
+          "event": 140,
+          "version": "b894d1e0-2a6b-402a-93d7-6f977db662c7",
+          "sha256": "e39dbc70a8bcbcbb1b009fbd4ecd6767ac1904f4a2529eb46a60c025f7f5dde7",
+          "retain_until": "2026-12-08T09:51:10+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 141,
+        "at": "2026-12-01T09:51:11.845882+00:00",
+        "actor": "extraction",
+        "action": "provider_unavailable",
+        "policy": null,
+        "archive": {
+          "event": 141,
+          "version": "2f953d60-bc6c-4718-a3dc-d61f8a3aa729",
+          "sha256": "b6900dac1e72e1ed770f627bd8c9a7f41c47cd3f517d879c9427e6ae02a984de",
+          "retain_until": "2026-12-08T09:51:16+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 142,
+        "at": "2026-12-01T09:51:17.110356+00:00",
+        "actor": "148a89c2-cf39-48f7-abf3-8fa14fc05ba0",
+        "action": "retry",
+        "policy": null,
+        "archive": {
+          "event": 142,
+          "version": "37d966f0-cfc7-41a2-ab7d-6d3cd7a222a8",
+          "sha256": "f544ded8c8510c9be0879532b51231cf1f37a179afab458ff3d675e2d0ac3813",
+          "retain_until": "2026-12-08T09:51:21+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 143,
+        "at": "2026-12-01T09:51:19.824759+00:00",
+        "actor": "extraction",
+        "action": "provider_unavailable",
+        "policy": null,
+        "archive": {
+          "event": 143,
+          "version": "f475e5a3-7069-4e1a-8e3b-103f9560c4b8",
+          "sha256": "e34d0bae7e7ec54e332133dd53f6c5fd66a3c33397809336224b88119b7bcf88",
+          "retain_until": "2026-12-08T09:51:21+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 144,
+        "at": "2026-12-01T09:51:25.205162+00:00",
+        "actor": "148a89c2-cf39-48f7-abf3-8fa14fc05ba0",
+        "action": "retry",
+        "policy": null,
+        "archive": {
+          "event": 144,
+          "version": "d98b05c7-b0c2-4a4a-99b7-509ded6770d8",
+          "sha256": "b73045d8722b371f84f7278ebfb81ee6593be588fc968dcf5502c1ec753ec74d",
+          "retain_until": "2026-12-08T09:51:26+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 145,
+        "at": "2026-12-01T09:51:27.297521+00:00",
+        "actor": "extraction",
+        "action": "provider_unavailable",
+        "policy": null,
+        "archive": {
+          "event": 145,
+          "version": "72aeed41-2a8b-4278-98dc-2e07da35ea91",
+          "sha256": "199aa24e49ce8e226cea2222cf1fb3bb3b34a79f81b1f542d903ae916d37f09e",
+          "retain_until": "2026-12-08T09:51:31+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 146,
+        "at": "2026-12-01T09:51:32.670728+00:00",
+        "actor": "148a89c2-cf39-48f7-abf3-8fa14fc05ba0",
+        "action": "retry",
+        "policy": null,
+        "archive": {
+          "event": 146,
+          "version": "93298ac3-4a97-4c5e-8b8b-6dfcef408a6d",
+          "sha256": "e4564a4b07bcf4cba58a99806c8e20d3e39681a8965a61993b2c8dda4fcb54f4",
+          "retain_until": "2026-12-08T09:51:36+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 147,
+        "at": "2026-12-01T09:51:40.529209+00:00",
+        "actor": "extractor",
+        "action": "extracted",
+        "policy": null,
+        "archive": {
+          "event": 147,
+          "version": "d484016e-78e6-4f5b-9d39-cfc427806de1",
+          "sha256": "8f02533dcdee13cc2a62828cfba0683aeecc56be3684bd8100ca7eef8ef19f15",
+          "retain_until": "2026-12-08T09:51:41+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 148,
+        "at": "2026-12-01T09:51:40.837407+00:00",
+        "actor": "verifier",
+        "action": "reconciled",
+        "policy": "reconciliation-v1-ap-v1-2992d744ad",
+        "archive": {
+          "event": 148,
+          "version": "7b099f59-1920-4bc2-bc40-572915486fc0",
+          "sha256": "e90a23f91abaa5e9115d7b55f00e6bba75c9dab870caff4e8eb6e6d0b3cf2ca6",
+          "retain_until": "2026-12-08T09:51:41+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 149,
+        "at": "2026-12-01T09:51:43.455063+00:00",
+        "actor": "review_summary",
+        "action": "review_summary_recorded",
+        "policy": null,
+        "archive": {
+          "event": 149,
+          "version": "5eaff600-ba2f-4ce9-bc5d-67378a40789b",
+          "sha256": "9eb970f49ac4992a820c34104a6fc7e5d01e24c3ba8b69d0a042eb20cabd954f",
+          "retain_until": "2026-12-08T09:51:46+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 151,
+        "at": "2026-12-01T09:52:14.267624+00:00",
+        "actor": "13950bdc-ba4c-4158-8461-efc392c42b25",
+        "action": "approved",
+        "policy": "reconciliation-v1-ap-v1-2992d744ad",
+        "archive": {
+          "event": 151,
+          "version": "cd25210d-fe5f-41aa-b95f-df90d2ed6ac7",
+          "sha256": "04467645ea38278c1f194ded54e7b98bfed38d10b3afc55c4589202f612241e1",
+          "retain_until": "2026-12-08T09:52:16+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 152,
+        "at": "2026-12-01T09:52:20.449388+00:00",
+        "actor": "poster",
+        "action": "temporal_policy",
+        "policy": "dogwood-v1-212cf0b3a997",
+        "archive": {
+          "event": 152,
+          "version": "d9a81d1b-8969-4565-964d-84254891c2dc",
+          "sha256": "c2720d580186f0e13afb8e48b12b1aa76bd8e2e14aa271d7dc8a40d6319d4870",
+          "retain_until": "2026-12-08T09:52:21+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 153,
+        "at": "2026-12-01T09:52:20.566924+00:00",
+        "actor": "poster",
+        "action": "posting_policy",
+        "policy": "reconciliation-v1-ap-v1-2992d744ad",
+        "archive": {
+          "event": 153,
+          "version": "f524db47-d018-4b18-b721-f7a956074164",
+          "sha256": "246dda3586d8fe3b108910482b00d529e526a94d19de27a3247cf07fbe1f935d",
+          "retain_until": "2026-12-08T09:52:21+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 155,
+        "at": "2026-12-01T09:52:36.058616+00:00",
+        "actor": "148a89c2-cf39-48f7-abf3-8fa14fc05ba0",
+        "action": "retry",
+        "policy": null,
+        "archive": {
+          "event": 155,
+          "version": "5604be0c-d4c4-495e-92f0-aa22b894578b",
+          "sha256": "d2454eafdac5db45b042b9775b46c376cb69712ffd607b0760783031d2e0ce0c",
+          "retain_until": "2026-12-08T09:52:39+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 156,
+        "at": "2026-12-01T09:52:36.089105+00:00",
+        "actor": "148a89c2-cf39-48f7-abf3-8fa14fc05ba0",
+        "action": "retry",
+        "policy": null,
+        "archive": {
+          "event": 156,
+          "version": "323f4f56-ef91-4cf1-bd64-13538f481152",
+          "sha256": "924a9a827c1cafb535f5096efd174531d929214748ab80803d01b17682958cf7",
+          "retain_until": "2026-12-08T09:52:39+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 157,
+        "at": "2026-12-01T09:52:36.420808+00:00",
+        "actor": "poster",
+        "action": "temporal_policy",
+        "policy": "dogwood-v1-212cf0b3a997",
+        "archive": {
+          "event": 157,
+          "version": "948febfe-d541-4ce6-bb42-c29d75830b25",
+          "sha256": "7e48c52fb7ad4265b01efc2c06e3e88b914ad0e98e4d2d3a23ff2bf12743fa97",
+          "retain_until": "2026-12-08T09:52:40+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 158,
+        "at": "2026-12-01T09:52:36.425310+00:00",
+        "actor": "poster",
+        "action": "posting_policy",
+        "policy": "reconciliation-v1-ap-v1-2992d744ad",
+        "archive": {
+          "event": 158,
+          "version": "3401435a-254d-43b6-b82d-3803654b5064",
+          "sha256": "b1d51ab5c14919fbc37dd66b2d8405d5b17002839536229c66025b4a87b3a6a7",
+          "retain_until": "2026-12-08T09:52:40+00:00",
+          "mode": "COMPLIANCE"
+        }
+      },
+      {
+        "id": 159,
+        "at": "2026-12-01T09:52:36.433939+00:00",
+        "actor": "poster",
+        "action": "posted",
+        "policy": "reconciliation-v1-ap-v1-2992d744ad",
+        "archive": {
+          "event": 159,
+          "version": "f0fa1f9c-ab5d-40c5-add0-9e812971ba36",
+          "sha256": "ebde797b80384693227f67f94ad55cbfebe7fd8d8e24d4f66b164a5e3b46f5a6",
+          "retain_until": "2026-12-08T09:52:40+00:00",
+          "mode": "COMPLIANCE"
+        }
+      }
+    ],
+    "posting_policy": "reconciliation-v1-ap-v1-2992d744ad",
+    "executing_identity": "spiffe://custodian.local/poster"
+  },
+  "alerts": [
+    "ModelProviderFailure",
+    "PaymentsFrozen"
+  ]
+}
